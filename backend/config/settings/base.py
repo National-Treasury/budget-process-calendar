@@ -167,6 +167,12 @@ STANDARD_DIGEST_AFTERNOON_HOUR = _get_int_env("STANDARD_DIGEST_AFTERNOON_HOUR", 
 
 WINDOWS_AUTH_ENABLED = os.getenv("WINDOWS_AUTH_ENABLED", "false").lower() == "true"
 WINDOWS_AUTH_EMAIL_DOMAIN = os.getenv("WINDOWS_AUTH_EMAIL_DOMAIN", "").strip()
+WINDOWS_AUTH_USE_X_FORWARDED_FOR = os.getenv("WINDOWS_AUTH_USE_X_FORWARDED_FOR", "false").lower() == "true"
+WINDOWS_AUTH_TRUSTED_PROXY_IPS = [
+    ip.strip()
+    for ip in os.getenv("WINDOWS_AUTH_TRUSTED_PROXY_IPS", "127.0.0.1,::1").split(",")
+    if ip.strip()
+]
 WINDOWS_AUTH_ALLOWED_CIDRS = [
     cidr.strip()
     for cidr in os.getenv("WINDOWS_AUTH_ALLOWED_CIDRS", "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.1/32").split(",")

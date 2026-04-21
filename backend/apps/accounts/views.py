@@ -155,11 +155,7 @@ class WindowsLoginView(APIView):
         if not _is_ip_allowed(client_ip):
             raise PermissionDenied("Access denied: you must be connected to the organization network.")
 
-        identity = (
-            request.headers.get("X-Windows-User")
-            or request.META.get("REMOTE_USER")
-            or request.META.get("HTTP_REMOTE_USER")
-        )
+        identity = _extract_windows_identity(request, client_ip)
         if not identity:
             raise ValidationError({"detail": "Windows identity header is missing."})
 
@@ -179,11 +175,13 @@ class WindowsLoginView(APIView):
 
 
 def _extract_client_ip(request) -> str:
-    forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR", "")
-    if forwarded_for:
-        parts = [part.strip() for part in forwarded_for.split(",") if part.strip()]
-        if parts:
-            return parts[0]
+    use_forwarded_for = getattr(settings, "WINDOWS_AUTH_USE_X_FORWARDED_FOR", False)
+    if use_forwarded_for:
+        forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR", "")
+        if forwarded_for:
+            parts = [part.strip() for part in forwarded_for.split(",") if part.strip()]
+            if parts:
+                return parts[0]
     return request.META.get("REMOTE_ADDR", "")
 
 
@@ -204,6 +202,30 @@ def _is_ip_allowed(client_ip: str) -> bool:
         except ValueError:
             continue
     return False
+
+
+def _is_trusted_proxy(client_ip: str) -> bool:
+    if not client_ip:
+        return False
+    trusted_ips = getattr(settings, "WINDOWS_AUTH_TRUSTED_PROXY_IPS", [])
+    if isinstance(trusted_ips, str):
+        trusted_ips = [part.strip() for part in trusted_ips.split(",") if part.strip()]
+    return client_ip in trusted_ips
+
+
+def _extract_windows_identity(request, client_ip: str) -> str:
+    # Preferred path when REMOTE_USER is set by IIS authentication.
+    remote_user = (request.META.get("REMOTE_USER") or request.META.get("HTTP_REMOTE_USER") or "").strip()
+    if remote_user:
+        return remote_user
+
+    # Reverse proxy path: trust forwarded identity only from explicit proxy IPs.
+    if _is_trusted_proxy(client_ip):
+        forwarded_user = (request.headers.get("X-Windows-User") or "").strip()
+        if forwarded_user:
+            return forwarded_user
+
+    return ""
 
 
 def _identity_to_email(identity: str) -> str:
