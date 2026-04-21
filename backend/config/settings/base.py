@@ -178,3 +178,44 @@ WINDOWS_AUTH_ALLOWED_CIDRS = [
     for cidr in os.getenv("WINDOWS_AUTH_ALLOWED_CIDRS", "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.1/32").split(",")
     if cidr.strip()
 ]
+
+LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
+DJANGO_SQL_LOG = os.getenv("DJANGO_SQL_LOG", "false").lower() == "true"
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "standard": {
+            "format": "%(asctime)s | %(levelname)s | %(name)s | %(message)s",
+            "datefmt": "%Y-%m-%d %H:%M:%S",
+        },
+    },
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "standard",
+        },
+    },
+    "root": {
+        "handlers": ["console"],
+        "level": LOG_LEVEL,
+    },
+    "loggers": {
+        "django": {
+            "handlers": ["console"],
+            "level": LOG_LEVEL,
+            "propagate": False,
+        },
+        "apps": {
+            "handlers": ["console"],
+            "level": LOG_LEVEL,
+            "propagate": False,
+        },
+        "django.db.backends": {
+            "handlers": ["console"],
+            "level": "DEBUG" if DJANGO_SQL_LOG else "WARNING",
+            "propagate": False,
+        },
+    },
+}
