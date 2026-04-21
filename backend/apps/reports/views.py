@@ -1,0 +1,147 @@
+from __future__ import annotations
+
+from django.http import HttpResponse
+from rest_framework import serializers
+from rest_framework.views import APIView
+
+from apps.audits.services import create_audit_log
+from apps.common.api_response import ok
+from apps.common.permissions import IsEditorOrAbove, IsViewerOrAbove
+from apps.reports.services.export_service import ExportServiceInstance
+from apps.reports.services.report_service import ReportServiceInstance
+
+
+class ReportFilterSerializer(serializers.Serializer):
+    q = serializers.CharField(required=False, allow_blank=True, max_length=200)
+    financial_year = serializers.IntegerField(required=False, min_value=1)
+    process_type = serializers.IntegerField(required=False, min_value=1)
+    process_owner = serializers.IntegerField(required=False, min_value=1)
+    status = serializers.ChoiceField(choices=["draft", "active", "completed", "cancelled"], required=False)
+    statuses = serializers.CharField(required=False, allow_blank=False)
+    start_date_after = serializers.DateField(required=False)
+    start_date_before = serializers.DateField(required=False)
+    end_date_after = serializers.DateField(required=False)
+    end_date_before = serializers.DateField(required=False)
+    all_day = serializers.BooleanField(required=False, allow_null=True)
+    summary_item = serializers.BooleanField(required=False, allow_null=True)
+    ordering = serializers.ChoiceField(
+        choices=["start_date", "-start_date", "title", "-title", "created_at", "-created_at"],
+        required=False,
+    )
+
+    def validate(self, attrs):
+        if attrs.get("start_date_after") and attrs.get("start_date_before"):
+            if attrs["start_date_after"] > attrs["start_date_before"]:
+                raise serializers.ValidationError({"start_date_before": "Must be on or after start_date_after."})
+        if attrs.get("end_date_after") and attrs.get("end_date_before"):
+            if attrs["end_date_after"] > attrs["end_date_before"]:
+                raise serializers.ValidationError({"end_date_before": "Must be on or after end_date_after."})
+        return attrs
+
+
+class ReportsBaseView(APIView):
+    filter_serializer_class = ReportFilterSerializer
+
+    def _validated_filters(self, request):
+        allowed_keys = set(self.filter_serializer_class().fields.keys())
+        payload = {key: value for key, value in request.query_params.items() if key in allowed_keys}
+        serializer = self.filter_serializer_class(data=payload)
+        serializer.is_valid(raise_exception=True)
+        return serializer.validated_data
+
+    @staticmethod
+    def _download_response(*, content: bytes | str, filename: str, content_type: str):
+        response = HttpResponse(content, content_type=content_type)
+        response["Content-Disposition"] = f'attachment; filename="{filename}"'
+        return response
+
+    @staticmethod
+    def _audit_export(*, user, export_type: str, row_count: int, filters: dict):
+        create_audit_log(
+            user,
+            "READ",
+            user,
+            metadata={
+                "mode": "report_export",
+                "export_type": export_type,
+                "row_count": row_count,
+                "filters": filters,
+            },
+        )
+
+
+class ReportSummaryView(ReportsBaseView):
+    permission_classes = [IsViewerOrAbove]
+
+    def get(self, request):
+        filters = self._validated_filters(request)
+        data = ReportServiceInstance.summary(filters=filters)
+        return ok(data)
+
+
+class EventExportCsvView(ReportsBaseView):
+    permission_classes = [IsEditorOrAbove]
+
+    def get(self, request):
+        filters = self._validated_filters(request)
+        queryset = ReportServiceInstance.filtered_events(filters=filters)
+        rows = ReportServiceInstance.event_rows(queryset)
+        csv_content = ExportServiceInstance.to_csv(headers=ReportServiceInstance.EXPORT_HEADERS, rows=rows)
+        self._audit_export(user=request.user, export_type="events_csv", row_count=len(rows), filters=filters)
+        return self._download_response(
+            content=csv_content,
+            filename="events-export.csv",
+            content_type="text/csv; charset=utf-8",
+        )
+
+
+class EventExportXlsxView(ReportsBaseView):
+    permission_classes = [IsEditorOrAbove]
+
+    def get(self, request):
+        filters = self._validated_filters(request)
+        queryset = ReportServiceInstance.filtered_events(filters=filters)
+        rows = ReportServiceInstance.event_rows(queryset)
+        xlsx_content = ExportServiceInstance.to_xlsx(
+            headers=ReportServiceInstance.EXPORT_HEADERS,
+            rows=rows,
+            sheet_name="Events",
+        )
+        self._audit_export(user=request.user, export_type="events_xlsx", row_count=len(rows), filters=filters)
+        return self._download_response(
+            content=xlsx_content,
+            filename="events-export.xlsx",
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+
+
+class UpcomingExportCsvView(ReportsBaseView):
+    permission_classes = [IsEditorOrAbove]
+
+    def get(self, request):
+        filters = self._validated_filters(request)
+        queryset = ReportServiceInstance.upcoming_events(filters=filters)
+        rows = ReportServiceInstance.event_rows(queryset)
+        csv_content = ExportServiceInstance.to_csv(headers=ReportServiceInstance.EXPORT_HEADERS, rows=rows)
+        self._audit_export(user=request.user, export_type="upcoming_csv", row_count=len(rows), filters=filters)
+        return self._download_response(
+            content=csv_content,
+            filename="upcoming-events-export.csv",
+            content_type="text/csv; charset=utf-8",
+        )
+
+
+class OverdueExportCsvView(ReportsBaseView):
+    permission_classes = [IsEditorOrAbove]
+
+    def get(self, request):
+        filters = self._validated_filters(request)
+        queryset = ReportServiceInstance.overdue_events(filters=filters)
+        rows = ReportServiceInstance.event_rows(queryset)
+        csv_content = ExportServiceInstance.to_csv(headers=ReportServiceInstance.EXPORT_HEADERS, rows=rows)
+        self._audit_export(user=request.user, export_type="overdue_csv", row_count=len(rows), filters=filters)
+        return self._download_response(
+            content=csv_content,
+            filename="overdue-events-export.csv",
+            content_type="text/csv; charset=utf-8",
+        )

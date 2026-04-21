@@ -1,0 +1,53 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Local agent/tooling
+.agent/
+
+# Logs
+*.log
+.cf-*.log
+.lt-*.log
+
+# Secrets and environment files
+**/.env
+**/.env.*
+!**/.env.example
+
+# Python
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+backend/test.sqlite3
+backend/workflow_test.log
+
+# Node / frontend build artifacts
+frontend/node_modules/
+frontend/dist/
+frontend/*.tsbuildinfo
+frontend/vite.config.js.timestamp-*.mjs
+
+# Local docs/data not required for production deployment
+Sprints/
+*.xlsx
+*.xlsm
+
+# Non-production test/docs/scripts
+backend/tests/
+backend/apps/events/tests/
+backend/pytest.ini
+backend/create_dummy_users.py
+backend/create_dummy_users_script.py
+backend/insert_real_data.py
+backend/seed_holidays.py
+backend/seed_holidays_temp.py
+backend/populate_holidays_2026.py
+backend/check_holidays.py
+backend/august.py
+backend/fix_fy.py
+frontend/TEST_PLAN.md

@@ -1,0 +1,63 @@
+from rest_framework import serializers
+
+from apps.events.models import CalendarEvent
+
+
+class CalendarEventSummarySerializer(serializers.ModelSerializer):
+    financial_year_name = serializers.CharField(source="financial_year.name", read_only=True)
+    process_type_name = serializers.CharField(source="process_type.name", read_only=True)
+    process_owner_name = serializers.CharField(source="process_owner.name", read_only=True)
+    process_type_color = serializers.CharField(source="process_type.color", read_only=True, default="#64748b")
+
+    class Meta:
+        model = CalendarEvent
+        fields = [
+            "id",
+            "title",
+            "description",
+            "start_date",
+            "end_date",
+            "summary_item",
+            "all_day",
+            "financial_year",
+            "financial_year_name",
+            "process_type",
+            "process_type_name",
+            "process_type_color",
+            "process_owner",
+            "process_owner_name",
+            "reminder_days",
+            "reminder_priority",
+            "status",
+        ]
+
+
+class CalendarHolidaySummarySerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    name = serializers.CharField()
+    date = serializers.DateField()
+    observed_date = serializers.DateField(allow_null=True)
+    is_public_holiday = serializers.BooleanField()
+
+
+class CalendarDaySerializer(serializers.Serializer):
+    date = serializers.DateField()
+    events = CalendarEventSummarySerializer(many=True)
+    holidays = CalendarHolidaySummarySerializer(many=True)
+
+
+class MonthlyCalendarResponseSerializer(serializers.Serializer):
+    month = serializers.IntegerField()
+    year = serializers.IntegerField()
+    days = CalendarDaySerializer(many=True)
+
+
+class AnnualCalendarMonthSerializer(serializers.Serializer):
+    month = serializers.IntegerField()
+    year = serializers.IntegerField()
+    days = CalendarDaySerializer(many=True)
+
+
+class AnnualCalendarResponseSerializer(serializers.Serializer):
+    year = serializers.CharField()
+    months = AnnualCalendarMonthSerializer(many=True)

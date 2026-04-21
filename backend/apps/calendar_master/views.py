@@ -1,0 +1,81 @@
+from rest_framework import viewsets
+from rest_framework.exceptions import ValidationError
+
+from apps.audits.services import create_audit_log
+from apps.common.permissions import IsCalendarAdmin, IsViewerOrReadOnly
+from apps.calendar_master.services.holiday_service import calculate_observed_date
+
+from .models import FinancialYear, Holiday, ProcessOwner, ProcessType
+from .serializers import (
+    FinancialYearSerializer,
+    HolidaySerializer,
+    ProcessOwnerSerializer,
+    ProcessTypeSerializer,
+)
+
+
+class AdminWriteMixin:
+    def get_permissions(self):
+        if self.action in ["list", "retrieve"]:
+            return [IsViewerOrReadOnly()]
+        return [IsCalendarAdmin()]
+
+    def perform_create(self, serializer):
+        obj = serializer.save()
+        create_audit_log(self.request.user, "CREATE", obj)
+
+    def perform_update(self, serializer):
+        obj = serializer.save()
+        create_audit_log(self.request.user, "UPDATE", obj)
+
+    def perform_destroy(self, instance):
+        create_audit_log(self.request.user, "DELETE", instance)
+        instance.delete()
+
+
+class FinancialYearViewSet(AdminWriteMixin, viewsets.ModelViewSet):
+    queryset = FinancialYear.objects.all()
+    serializer_class = FinancialYearSerializer
+
+    def perform_update(self, serializer):
+        if serializer.instance.is_locked or serializer.instance.is_archived:
+            raise ValidationError({"detail": "Locked or archived financial years cannot be edited directly."})
+        return super().perform_update(serializer)
+
+    def perform_destroy(self, instance):
+        if instance.is_locked or instance.is_archived:
+            raise ValidationError({"detail": "Locked or archived financial years cannot be deleted."})
+        return super().perform_destroy(instance)
+
+
+class ProcessTypeViewSet(AdminWriteMixin, viewsets.ModelViewSet):
+    queryset = ProcessType.objects.all()
+    serializer_class = ProcessTypeSerializer
+
+
+class ProcessOwnerViewSet(AdminWriteMixin, viewsets.ModelViewSet):
+    queryset = ProcessOwner.objects.prefetch_related("responsible_users").all()
+    serializer_class = ProcessOwnerSerializer
+
+
+class HolidayViewSet(AdminWriteMixin, viewsets.ModelViewSet):
+    queryset = Holiday.objects.select_related("financial_year").all()
+    serializer_class = HolidaySerializer
+
+    def perform_create(self, serializer):
+        observed_date = calculate_observed_date(
+            serializer.validated_data["date"],
+            serializer.validated_data.get("is_public_holiday", True),
+            serializer.validated_data.get("observed_date"),
+        )
+        obj = serializer.save(observed_date=observed_date)
+        create_audit_log(self.request.user, "CREATE", obj)
+
+    def perform_update(self, serializer):
+        observed_date = calculate_observed_date(
+            serializer.validated_data.get("date", serializer.instance.date),
+            serializer.validated_data.get("is_public_holiday", serializer.instance.is_public_holiday),
+            serializer.validated_data.get("observed_date"),
+        )
+        obj = serializer.save(observed_date=observed_date)
+        create_audit_log(self.request.user, "UPDATE", obj)
