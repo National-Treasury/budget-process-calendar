@@ -181,6 +181,13 @@ WINDOWS_AUTH_ALLOWED_CIDRS = [
 
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
 DJANGO_SQL_LOG = os.getenv("DJANGO_SQL_LOG", "false").lower() == "true"
+LOG_TO_FILE = os.getenv("LOG_TO_FILE", "false").lower() == "true"
+LOG_FILE_PATH = os.getenv("LOG_FILE_PATH", str(BASE_DIR / "logs" / "backend.log")).strip()
+LOG_FILE_MAX_BYTES = _get_int_env("LOG_FILE_MAX_BYTES", 10 * 1024 * 1024)
+LOG_FILE_BACKUP_COUNT = _get_int_env("LOG_FILE_BACKUP_COUNT", 5)
+
+if LOG_TO_FILE:
+    Path(LOG_FILE_PATH).parent.mkdir(parents=True, exist_ok=True)
 
 LOGGING = {
     "version": 1,
@@ -219,3 +226,17 @@ LOGGING = {
         },
     },
 }
+
+if LOG_TO_FILE:
+    LOGGING["handlers"]["file"] = {
+        "class": "logging.handlers.RotatingFileHandler",
+        "filename": LOG_FILE_PATH,
+        "maxBytes": LOG_FILE_MAX_BYTES,
+        "backupCount": LOG_FILE_BACKUP_COUNT,
+        "formatter": "standard",
+        "encoding": "utf-8",
+    }
+    LOGGING["root"]["handlers"].append("file")
+    LOGGING["loggers"]["django"]["handlers"].append("file")
+    LOGGING["loggers"]["apps"]["handlers"].append("file")
+    LOGGING["loggers"]["django.db.backends"]["handlers"].append("file")

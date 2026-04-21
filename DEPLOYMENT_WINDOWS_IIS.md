@@ -45,6 +45,8 @@ Important production values:
 - `SECURE_HSTS_SECONDS=31536000`
 - `SECURE_HSTS_INCLUDE_SUBDOMAINS=true`
 - `SECURE_HSTS_PRELOAD=true`
+- `LOG_TO_FILE=true`
+- `LOG_FILE_PATH=C:\inetpub\budget-calendar\logs\backend.log`
 
 Start backend with production settings:
 
@@ -131,3 +133,8 @@ Backend now only trusts forwarded `X-Windows-User` when request source IP is tru
   - Update `WINDOWS_AUTH_ALLOWED_CIDRS`.
 - CSRF/CORS errors:
   - Ensure `CORS_ALLOWED_ORIGINS` and `CSRF_TRUSTED_ORIGINS` include exact `https://` hostnames.
+- No backend logs visible in service console:
+  - Enable file logging (`LOG_TO_FILE=true`) and confirm `LOG_FILE_PATH` exists and is writable by the service account.
+  - Restart backend service after env changes.
+- Frontend logs not visible on server:
+  - In production, frontend is static files; app logs are in browser DevTools console, and request traces are in IIS logs.
