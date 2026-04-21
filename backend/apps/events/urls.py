@@ -13,7 +13,7 @@ from .views import (
 from .views_calendar import AnnualCalendarView, MonthlyCalendarView
 from .views_actions import (
     duplication_preview, duplication_execute,
-    bulk_shift_dates, bulk_update_fields
+    bulk_shift_dates, bulk_update_fields, bulk_upload_budget_workbook
 )
 from .views_sprint6 import (
     event_history,
@@ -37,6 +37,7 @@ urlpatterns = [
     path("events/<int:pk>/duplicate", EventDuplicateView.as_view(), name="event-duplicate"),
     path("events/bulk-shift-dates", bulk_shift_dates, name="event-bulk-shift-dates"),
     path("events/bulk-update-fields", bulk_update_fields, name="event-bulk-update-fields"),
+    path("events/bulk-upload", bulk_upload_budget_workbook, name="event-bulk-upload"),
     path("events/search", event_search, name="event-search"),
     path("events/<int:pk>/history", event_history, name="event-history"),
     path("events/<int:pk>/move", move_event, name="event-move"),

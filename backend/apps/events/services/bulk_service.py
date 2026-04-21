@@ -3,7 +3,7 @@ from django.db import transaction
 from apps.audits.services import create_audit_log
 from apps.events.models import CalendarEvent
 from apps.events.services.event_change_service import EventChangeServiceInstance
-from apps.events.services.workflow_service import WorkflowService
+from apps.events.services.workflow_service import WorkflowService, WorkflowValidationError
 from apps.integrations.services.outlook_service import OutlookServiceInstance
 
 
@@ -53,16 +53,22 @@ def bulk_update_events(*, event_ids: list[int], actor, **updates):
 def bulk_delete_events(*, event_ids: list[int], actor):
     queryset = CalendarEvent.objects.select_related("financial_year").filter(id__in=event_ids)
     events = list(queryset)
-    events_to_delete = []
-    for event in events:
-        WorkflowService.validate_event_editable(event, actor)
-        events_to_delete.append(event)
-
+    rejected = []
     deleted_count = 0
-    for event in events_to_delete:
+    for event in events:
+        try:
+            WorkflowService.validate_event_editable(event, actor)
+        except WorkflowValidationError as error:
+            rejected.append({"event_id": event.id, "reason": str(error)})
+            continue
+
         event._history_changed_by = actor
         event.delete()
         create_audit_log(actor, "DELETE", event, metadata={"mode": "bulk"})
         deleted_count += 1
 
-    return deleted_count
+    return {
+        "deleted_count": deleted_count,
+        "rejected_count": len(rejected),
+        "rejected": rejected,
+    }

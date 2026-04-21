@@ -50,6 +50,13 @@ export interface CalendarEventPayload {
   status: EventStatus;
 }
 
+export interface BulkUploadResponse {
+  allocated_rows_processed: number;
+  unallocated_rows_processed: number;
+  events_created: number;
+  events_updated: number;
+}
+
 export async function listEvents(params?: EventListParams) {
   const response = await api.get<ApiEnvelope<PaginatedResponse<CalendarEvent>>>("/api/v1/events", { params });
   return response.data.data;
@@ -90,7 +97,13 @@ export async function bulkUpdateEvents(payload: {
 }
 
 export async function bulkDeleteEvents(event_ids: number[]) {
-  const response = await api.delete<ApiEnvelope<{ deleted_count: number }>>("/api/v1/events/bulk-delete", { data: { event_ids } });
+  const response = await api.delete<
+    ApiEnvelope<{
+      deleted_count: number;
+      rejected_count: number;
+      rejected: Array<{ event_id: number; reason: string }>;
+    }>
+  >("/api/v1/events/bulk-delete", { data: { event_ids } });
   return response.data.data;
 }
 
@@ -141,5 +154,13 @@ export async function inlineEditEvent(
   }>,
 ) {
   const response = await api.patch<ApiEnvelope<CalendarEvent>>(`/api/v1/events/${id}/inline`, payload);
+  return response.data.data;
+}
+
+export async function bulkUploadWorkbook(file: File, unallocatedFinancialYear: string) {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("financial_year", unallocatedFinancialYear);
+  const response = await api.post<ApiEnvelope<BulkUploadResponse>>("/api/v1/events/bulk-upload", form);
   return response.data.data;
 }

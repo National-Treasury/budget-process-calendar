@@ -167,10 +167,10 @@ export default function EventsPage() {
       successMessage: "Selected events deleted successfully.",
       errorMessage: "Unable to delete selected events.",
     },
-    onSuccess: async () => {
+    onSuccess: async (result) => {
       await queryClient.invalidateQueries({ queryKey: ["events"] });
       setSelectedIds([]);
-      setBulkFeedback("Selected events were deleted successfully.");
+      setBulkFeedback(`Deleted ${result.deleted_count} event(s). Rejected ${result.rejected_count} event(s).`);
     },
   });
   const bulkShiftMutation = useMutation({

@@ -11,6 +11,7 @@ from apps.events.serializers_actions import (
 )
 from apps.events.services.year_duplication_service import DuplicationValidationError, YearDuplicationServiceInstance
 from apps.events.services.bulk_adjustment_service import BulkAdjustmentServiceInstance
+from apps.events.services.bulk_upload_service import import_budget_workbook
 
 
 @api_view(["POST"])
@@ -87,3 +88,32 @@ def bulk_update_fields(request):
         actor=request.user,
     )
     return ok(result)
+
+
+@api_view(["POST"])
+@permission_classes([IsCalendarAdmin])
+def bulk_upload_budget_workbook(request):
+    workbook_file = request.FILES.get("file")
+    if workbook_file is None:
+        return fail("BULK_UPLOAD_INVALID", "Please attach an Excel file using the 'file' field.", status=status.HTTP_400_BAD_REQUEST)
+
+    financial_year = str(request.data.get("financial_year") or request.data.get("unallocated_financial_year") or "").strip()
+    if not financial_year:
+        return fail(
+            "BULK_UPLOAD_INVALID",
+            "Financial year is required.",
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    try:
+        result = import_budget_workbook(
+            file_obj=workbook_file,
+            actor=request.user,
+            unallocated_financial_year=financial_year,
+        )
+    except ValueError as error:
+        return fail("BULK_UPLOAD_INVALID", str(error), status=status.HTTP_400_BAD_REQUEST)
+    except Exception as error:  # noqa: BLE001
+        return fail("BULK_UPLOAD_FAILED", f"Bulk upload failed: {error}", status=status.HTTP_400_BAD_REQUEST)
+
+    return ok(result, status=status.HTTP_201_CREATED)

@@ -174,11 +174,8 @@ class EventBulkDeleteView(APIView):
     def delete(self, request):
         serializer = BulkDeleteEventsSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        try:
-            deleted_count = bulk_delete_events(event_ids=serializer.validated_data["event_ids"], actor=request.user)
-        except WorkflowValidationError as error:
-            raise ValidationError({"detail": str(error)})
-        return ok({"deleted_count": deleted_count})
+        result = bulk_delete_events(event_ids=serializer.validated_data["event_ids"], actor=request.user)
+        return ok(result)
 
 
 class EventDuplicateView(APIView):

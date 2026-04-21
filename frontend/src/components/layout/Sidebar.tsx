@@ -4,19 +4,20 @@ import { cn, hasRole } from "../../lib/utils";
 import type { Role } from "../../types";
 
 const items = [
-  { href: "/", label: "Dashboard" },
+  { href: "/", label: "Dashboard", end: true },
   { href: "/calendar", label: "Calendar" },
   { href: "/notifications", label: "Notification Center", requiredRoles: ["SUPER_ADMIN"] as Role[] },
   { href: "/settings/notifications", label: "Notification Settings", requiredRoles: ["SUPER_ADMIN"] as Role[] },
   // { href: "/settings/webhooks", label: "Webhooks", requiredRoles: ["SUPER_ADMIN"] as Role[] },
   { href: "/settings/integrations", label: "Integrations" },
-  { href: "/financial-years", label: "Financial Years", requiredRoles: ["SUPER_ADMIN"] as Role[] },
+  { href: "/financial-years", label: "Financial Years", requiredRoles: ["SUPER_ADMIN"] as Role[], end: true },
   { href: "/financial-years/duplicate", label: "Year Duplication", requiredRoles: ["SUPER_ADMIN"] as Role[] },
   { href: "/process-types", label: "Process Types", requiredRoles: ["SUPER_ADMIN"] as Role[] },
   { href: "/process-owners", label: "Process Owners", requiredRoles: ["SUPER_ADMIN"] as Role[] },
   { href: "/holidays", label: "Holidays", requiredRoles: ["SUPER_ADMIN"] as Role[] },
-  { href: "/events", label: "Processes" },
+  { href: "/events", label: "Processes", end: true },
   { href: "/events/unallocated", label: "Unallocated Processes" },
+  { href: "/events/bulk-upload", label: "Bulk Upload", requiredRoles: ["SUPER_ADMIN", "CALENDAR_ADMIN"] as Role[] },
   { href: "/users", label: "Users", requiredRoles: ["SUPER_ADMIN"] as Role[] },
   { href: "/help", label: "Help" },
 ];
@@ -33,10 +34,11 @@ function SidebarNav({ onNavigate, role }: { onNavigate?: () => void; role?: Role
 
   return (
     <nav className="space-y-2">
-      {visibleItems.map(({ href, label }) => (
+      {visibleItems.map(({ href, label, end }) => (
         <NavLink
           key={href}
           to={href}
+          end={end}
           onClick={onNavigate}
           className={({ isActive }) =>
             cn(

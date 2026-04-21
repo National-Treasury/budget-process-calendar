@@ -5,6 +5,7 @@ import LoginPage from "../pages/auth/LoginPage";
 import DashboardPage from "../pages/dashboard/DashboardPage";
 import EventsPage from "../pages/events/EventsPage";
 import UnallocatedEventsPage from "../pages/events/UnallocatedEventsPage";
+import BulkUploadPage from "../pages/events/BulkUploadPage";
 import FinancialYearsPage from "../pages/financial-years/FinancialYearsPage";
 import HolidaysPage from "../pages/holidays/HolidaysPage";
 import ProcessOwnersPage from "../pages/process-owners/ProcessOwnersPage";
@@ -85,6 +86,10 @@ export const router = createBrowserRouter([
       },
       { path: "/events", element: <EventsPage /> },
       { path: "/events/unallocated", element: <UnallocatedEventsPage /> },
+      {
+        path: "/events/bulk-upload",
+        element: <BulkUploadPage />,
+      },
       { path: "/users", element: <UsersPage /> },
       { path: "/help", element: <HelpPage /> },
       {
