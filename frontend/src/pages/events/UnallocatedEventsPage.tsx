@@ -109,6 +109,7 @@ export default function UnallocatedEventsPage() {
         render: (row: CalendarEvent) => (
           <div>
             <p className="font-medium text-slate-900">{row.title}</p>
+            {row.unallocated_window ? <p className="text-xs font-medium text-orange-700">{row.unallocated_window}</p> : null}
             <p className="text-xs text-slate-500">{row.description || "No description"}</p>
           </div>
         ),
@@ -263,6 +264,7 @@ export default function UnallocatedEventsPage() {
                     start_date: editing.start_date ?? "",
                     end_date: editing.end_date,
                     is_unallocated: editing.is_unallocated,
+                    unallocated_window: editing.unallocated_window,
                     summary_item: editing.summary_item,
                     all_day: editing.all_day,
                     financial_year: editing.financial_year,
@@ -278,6 +280,7 @@ export default function UnallocatedEventsPage() {
                     start_date: "",
                     end_date: null,
                     is_unallocated: true,
+                    unallocated_window: "",
                     summary_item: false,
                     all_day: true,
                     financial_year: Number(financialYearFilter || yearOptions[0]?.value || 0),

@@ -388,7 +388,7 @@ export default function EventsPage() {
         header: "Dates",
         render: (row: CalendarEvent) => {
           if (row.is_unallocated) {
-            return "Unallocated";
+            return row.unallocated_window ? `Unallocated: ${row.unallocated_window}` : "Unallocated";
           }
           const start = formatDate(row.start_date);
           if (!row.end_date) {
@@ -780,6 +780,7 @@ export default function EventsPage() {
                   start_date: editing.start_date ?? "",
                   end_date: editing.end_date,
                   is_unallocated: editing.is_unallocated,
+                  unallocated_window: editing.unallocated_window,
                   summary_item: editing.summary_item,
                   all_day: editing.all_day,
                   financial_year: editing.financial_year,
@@ -795,6 +796,7 @@ export default function EventsPage() {
                   start_date: "",
                   end_date: null,
                   is_unallocated: false,
+                  unallocated_window: "",
                   summary_item: false,
                   all_day: true,
                   financial_year: Number(financialYearFilter || yearOptions[0]?.value || 0),

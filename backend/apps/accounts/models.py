@@ -53,6 +53,11 @@ class User(AbstractUser):
         blank=True,
         related_name="assigned_users",
     )
+    assigned_process_types = models.ManyToManyField(
+        "calendar_master.ProcessType",
+        blank=True,
+        related_name="assigned_users",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

@@ -41,7 +41,7 @@ class UserListView(APIView):
     permission_classes = [IsProcessAdmin]
 
     def get(self, request):
-        queryset = User.objects.filter(is_active=True)
+        queryset = User.objects.filter(is_active=True).prefetch_related("assigned_process_types")
         q = (request.query_params.get("q") or "").strip()
         role = (request.query_params.get("role") or "").strip().upper()
         ordering = (request.query_params.get("ordering") or "email").strip()

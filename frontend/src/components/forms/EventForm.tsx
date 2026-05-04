@@ -51,6 +51,7 @@ export default function EventForm({
       start_date: "",
       end_date: "",
       is_unallocated: false,
+      unallocated_window: "",
       summary_item: false,
       all_day: true,
       financial_year: 0,
@@ -70,6 +71,7 @@ export default function EventForm({
       start_date: initialValues?.start_date ?? "",
       end_date: initialValues?.end_date ?? "",
       is_unallocated: initialValues?.is_unallocated ?? false,
+      unallocated_window: initialValues?.unallocated_window ?? "",
       summary_item: initialValues?.summary_item ?? false,
       all_day: initialValues?.all_day ?? true,
       financial_year: initialValues?.financial_year ?? 0,
@@ -93,6 +95,7 @@ export default function EventForm({
           ...values,
           start_date: values.is_unallocated ? null : values.start_date || null,
           end_date: values.is_unallocated ? null : values.end_date || null,
+          unallocated_window: values.is_unallocated ? values.unallocated_window || "" : "",
         }),
       )}
     >
@@ -105,6 +108,11 @@ export default function EventForm({
       <div className="md:col-span-2">
         <Checkbox label="Mark as unallocated event (no date assigned yet)" {...register("is_unallocated")} />
       </div>
+      {isUnallocated ? (
+        <div className="md:col-span-2">
+          <Input label="Unallocated window" placeholder="Late July" error={errors.unallocated_window?.message} {...register("unallocated_window")} />
+        </div>
+      ) : null}
       <div className="md:col-span-2">
         <Checkbox label="Summary Item" {...register("summary_item")} />
       </div>

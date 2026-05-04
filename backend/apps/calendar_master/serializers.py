@@ -38,6 +38,7 @@ class ResponsibleUserSerializer(serializers.ModelSerializer):
 
 
 class ProcessOwnerSerializer(serializers.ModelSerializer):
+    process_type_names = serializers.SerializerMethodField()
     responsible_users = serializers.PrimaryKeyRelatedField(
         queryset=User.objects.filter(is_active=True),
         many=True,
@@ -51,13 +52,19 @@ class ProcessOwnerSerializer(serializers.ModelSerializer):
             "id",
             "name",
             "email",
-            "description",
+            "cd",
+            "division",
+            "process_types",
+            "process_type_names",
             "is_active",
             "responsible_users",
             "responsible_users_details",
             "created_at",
             "updated_at",
         ]
+
+    def get_process_type_names(self, obj):
+        return [process_type.name for process_type in obj.process_types.all()]
 
 
 class HolidaySerializer(serializers.ModelSerializer):

@@ -127,6 +127,14 @@ export default function BulkUploadPage() {
                 <p className="text-xs uppercase tracking-wide text-slate-500">Events Updated</p>
                 <p className="mt-1 text-2xl font-semibold text-blue-700">{result.events_updated}</p>
               </div>
+              <div className="rounded-xl border border-slate-200 p-3">
+                <p className="text-xs uppercase tracking-wide text-slate-500">Process Admins Created</p>
+                <p className="mt-1 text-2xl font-semibold text-emerald-700">{result.process_admin_users_created}</p>
+              </div>
+              <div className="rounded-xl border border-slate-200 p-3">
+                <p className="text-xs uppercase tracking-wide text-slate-500">Process Admins Updated</p>
+                <p className="mt-1 text-2xl font-semibold text-blue-700">{result.process_admin_users_updated}</p>
+              </div>
             </div>
           </PageCard>
         ) : null}

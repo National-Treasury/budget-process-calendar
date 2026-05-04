@@ -8,6 +8,7 @@ export const eventSchema = z
     start_date: z.string().optional().nullable(),
     end_date: z.string().optional().nullable(),
     is_unallocated: z.boolean().default(false),
+    unallocated_window: z.string().optional().default(""),
     summary_item: z.boolean().default(false),
     all_day: z.boolean().default(true),
     financial_year: z.coerce.number().int().positive("Choose a financial year."),

@@ -13,6 +13,7 @@ class CalendarEventWriteSerializer(serializers.ModelSerializer):
             "start_date",
             "end_date",
             "is_unallocated",
+            "unallocated_window",
             "summary_item",
             "all_day",
             "financial_year",

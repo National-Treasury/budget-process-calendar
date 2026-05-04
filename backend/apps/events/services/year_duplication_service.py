@@ -253,6 +253,7 @@ class YearDuplicationService:
                     description=source_event.description,
                     start_date=mapped_start,
                     end_date=mapped_end,
+                    unallocated_window=source_event.unallocated_window,
                     summary_item=source_event.summary_item,
                     all_day=source_event.all_day,
                     financial_year=target_year,

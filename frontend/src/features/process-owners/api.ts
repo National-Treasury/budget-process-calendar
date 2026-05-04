@@ -4,7 +4,9 @@ import type { ProcessOwner } from "../../types";
 export interface ProcessOwnerPayload {
   name: string;
   email: string;
-  description: string;
+  cd: string;
+  division: string;
+  process_types: number[];
   is_active: boolean;
   responsible_users: number[];
 }

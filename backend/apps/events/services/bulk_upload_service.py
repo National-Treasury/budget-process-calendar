@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from datetime import date, datetime
+import re
 from typing import Iterable
 
 from django.db import transaction
@@ -25,6 +26,12 @@ def _to_date(value: object) -> date | None:
         return value.date()
     if isinstance(value, date):
         return value
+    text_value = _text(value)
+    for date_format in ("%m/%d/%Y", "%Y-%m-%d", "%d/%m/%Y"):
+        try:
+            return datetime.strptime(text_value, date_format).date()
+        except ValueError:
+            continue
     return None
 
 
@@ -34,6 +41,98 @@ def _parse_reminder_days(value: object) -> int:
         return 0
     digits = "".join(ch for ch in text_value if ch.isdigit())
     return int(digits) if digits else 0
+
+
+def _header_key(value: object) -> str:
+    return re.sub(r"[^a-z0-9]+", "", _text(value).lower())
+
+
+def _owner_email_from_name(name: str) -> str:
+    if re.search(r"\s[/&]\s|\s+and\s+", name, flags=re.IGNORECASE):
+        return ""
+    parts = [re.sub(r"[^a-z0-9-]+", "", part.lower()) for part in name.split()]
+    parts = [part for part in parts if part]
+    if len(parts) < 2:
+        return ""
+    return f"{'.'.join(parts)}@treasury.gov.za"
+
+
+def _owner_name_parts(name: str) -> tuple[str, str]:
+    parts = [part for part in name.split() if part]
+    if len(parts) < 2:
+        return name, ""
+    return parts[0], " ".join(parts[1:])
+
+
+def _parse_process_category(value: object) -> str:
+    text_value = _text(value).lower()
+    if text_value in {"e", "ext", "external"}:
+        return "external"
+    return "internal"
+
+
+def _parse_summary_item(value: object) -> bool:
+    return _text(value).lower() in {"s", "summary", "yes", "y", "true", "1"}
+
+
+def _build_column_map(sheet, *, allocated: bool) -> tuple[dict[str, int], int, bool]:
+    first_row = [cell.value for cell in sheet[1]]
+    second_row = [cell.value for cell in sheet[2]] if sheet.max_row >= 2 else []
+    has_owner_subheaders = any(_header_key(value) in {"name", "cd", "division"} for value in second_row)
+    has_owner_name_header = any(_header_key(value) == "processownername" for value in first_row)
+    data_start_row = 3 if has_owner_subheaders else 2
+
+    column_map: dict[str, int] = {}
+    for index, value in enumerate(first_row):
+        key = _header_key(value)
+        if allocated and key in {"selectday", "date", "startdate"}:
+            column_map["start_date"] = index
+        elif not allocated and key == "selectmonth":
+            column_map["month"] = index
+        elif not allocated and key == "setdate":
+            column_map["set_date"] = index
+        elif key == "processname":
+            column_map["title"] = index
+        elif key == "processtype":
+            column_map["process_type"] = index
+        elif key == "processdescription":
+            column_map["description"] = index
+        elif key == "processowner":
+            column_map["process_owner"] = index
+        elif key == "processownername":
+            column_map["process_owner"] = index
+        elif key == "processownercd":
+            column_map["cd"] = index
+        elif key == "processownerdivision":
+            column_map["division"] = index
+        elif key == "reminder":
+            column_map["reminder"] = index
+        elif key == "internalorexternal":
+            column_map["process_category"] = index
+        elif key == "summary":
+            column_map["summary_item"] = index
+        elif key == "cd":
+            column_map["cd"] = index
+        elif key == "division":
+            column_map["division"] = index
+
+    for index, value in enumerate(second_row):
+        key = _header_key(value)
+        if key == "name":
+            column_map["process_owner"] = index
+        elif key == "cd":
+            column_map["cd"] = index
+        elif key == "division":
+            column_map["division"] = index
+
+    return column_map, data_start_row, has_owner_subheaders or has_owner_name_header
+
+
+def _cell(row: tuple[object, ...], column_map: dict[str, int], key: str) -> object:
+    index = column_map.get(key)
+    if index is None or index >= len(row):
+        return None
+    return row[index]
 
 
 def _fy_name_for_date(start: date) -> str:
@@ -47,74 +146,117 @@ class UploadRow:
     title: str
     process_type: str
     process_owner: str
+    process_owner_email: str
+    process_owner_cd: str
+    process_owner_division: str
     description: str
     reminder_days: int
     start_date: date | None
     is_unallocated: bool
+    unallocated_window: str
+    process_category: str
+    summary_item: bool
 
 
-def _read_allocated_rows(workbook) -> list[UploadRow]:
-    try:
-        sheet = workbook["Allocated Dates"]
-    except KeyError as error:
-        raise ValueError("Workbook must contain a sheet named 'Allocated Dates'.") from error
+def _read_allocated_sheet_rows(sheet) -> list[UploadRow]:
+    column_map, data_start_row, owner_is_person = _build_column_map(sheet, allocated=True)
 
     rows: list[UploadRow] = []
-    for row in sheet.iter_rows(min_row=2, values_only=True):
-        start_date = _to_date(row[0])
-        title = _text(row[1])
-        process_type = _text(row[2])
-        description = _text(row[3])
-        process_owner = _text(row[4])
-        reminder_days = _parse_reminder_days(row[5] if len(row) > 5 else None)
-        if not (start_date and title and process_type and process_owner):
+    for row in sheet.iter_rows(min_row=data_start_row, values_only=True):
+        raw_start_date = _cell(row, column_map, "start_date")
+        start_date = _to_date(raw_start_date)
+        date_window = _text(raw_start_date) if not start_date else ""
+        title = _text(_cell(row, column_map, "title"))
+        process_type = _text(_cell(row, column_map, "process_type"))
+        description = _text(_cell(row, column_map, "description"))
+        process_owner = _text(_cell(row, column_map, "process_owner"))
+        process_owner_cd = _text(_cell(row, column_map, "cd"))
+        process_owner_division = _text(_cell(row, column_map, "division"))
+        process_owner_email = _owner_email_from_name(process_owner) if owner_is_person else ""
+        reminder_days = _parse_reminder_days(_cell(row, column_map, "reminder"))
+        process_category = _parse_process_category(_cell(row, column_map, "process_category"))
+        summary_item = _parse_summary_item(_cell(row, column_map, "summary_item"))
+        if not (title and process_type and process_owner):
             continue
+        is_unallocated = start_date is None
         rows.append(
             UploadRow(
                 title=title,
                 process_type=process_type,
                 process_owner=process_owner,
+                process_owner_email=process_owner_email,
+                process_owner_cd=process_owner_cd,
+                process_owner_division=process_owner_division,
                 description=description,
                 reminder_days=reminder_days,
                 start_date=start_date,
-                is_unallocated=False,
+                is_unallocated=is_unallocated,
+                unallocated_window=date_window or "Not specified" if is_unallocated else "",
+                process_category=process_category,
+                summary_item=summary_item,
+            )
+        )
+    return rows
+
+
+def _read_allocated_rows(workbook) -> list[UploadRow]:
+    if "Allocated Dates" in workbook.sheetnames:
+        return _read_allocated_sheet_rows(workbook["Allocated Dates"])
+
+    rows: list[UploadRow] = []
+    for sheet in workbook.worksheets:
+        if sheet.title == "Unallocated Dates":
+            continue
+        rows.extend(_read_allocated_sheet_rows(sheet))
+    return rows
+
+
+def _read_unallocated_sheet_rows(sheet) -> list[UploadRow]:
+    column_map, data_start_row, owner_is_person = _build_column_map(sheet, allocated=False)
+
+    rows: list[UploadRow] = []
+    for row in sheet.iter_rows(min_row=data_start_row, values_only=True):
+        month = _text(_cell(row, column_map, "month"))
+        set_date = _text(_cell(row, column_map, "set_date"))
+        title = _text(_cell(row, column_map, "title"))
+        process_type = _text(_cell(row, column_map, "process_type"))
+        description = _text(_cell(row, column_map, "description"))
+        process_owner = _text(_cell(row, column_map, "process_owner"))
+        process_owner_cd = _text(_cell(row, column_map, "cd"))
+        process_owner_division = _text(_cell(row, column_map, "division"))
+        process_owner_email = _owner_email_from_name(process_owner) if owner_is_person else ""
+        reminder_days = _parse_reminder_days(_cell(row, column_map, "reminder"))
+        process_category = _parse_process_category(_cell(row, column_map, "process_category"))
+        summary_item = _parse_summary_item(_cell(row, column_map, "summary_item"))
+        if not (title and process_type and process_owner):
+            continue
+        unallocated_window = ""
+        if month or set_date:
+            unallocated_window = f"Month={month or 'N/A'}; SetDate={set_date or 'N/A'}"
+        rows.append(
+            UploadRow(
+                title=title,
+                process_type=process_type,
+                process_owner=process_owner,
+                process_owner_email=process_owner_email,
+                process_owner_cd=process_owner_cd,
+                process_owner_division=process_owner_division,
+                description=description,
+                reminder_days=reminder_days,
+                start_date=None,
+                is_unallocated=True,
+                unallocated_window=unallocated_window or "Not specified",
+                process_category=process_category,
+                summary_item=summary_item,
             )
         )
     return rows
 
 
 def _read_unallocated_rows(workbook) -> list[UploadRow]:
-    try:
-        sheet = workbook["Unallocated Dates"]
-    except KeyError as error:
-        raise ValueError("Workbook must contain a sheet named 'Unallocated Dates'.") from error
-
-    rows: list[UploadRow] = []
-    for row in sheet.iter_rows(min_row=2, values_only=True):
-        month = _text(row[0])
-        set_date = _text(row[1])
-        title = _text(row[2])
-        process_type = _text(row[3])
-        description = _text(row[4])
-        process_owner = _text(row[5])
-        reminder_days = _parse_reminder_days(row[6] if len(row) > 6 else None)
-        if not (title and process_type and process_owner):
-            continue
-        if month or set_date:
-            window_prefix = f"[Unallocated Window: Month={month or 'N/A'}; SetDate={set_date or 'N/A'}]"
-            description = f"{window_prefix} {description}".strip()
-        rows.append(
-            UploadRow(
-                title=title,
-                process_type=process_type,
-                process_owner=process_owner,
-                description=description,
-                reminder_days=reminder_days,
-                start_date=None,
-                is_unallocated=True,
-            )
-        )
-    return rows
+    if "Unallocated Dates" not in workbook.sheetnames:
+        return []
+    return _read_unallocated_sheet_rows(workbook["Unallocated Dates"])
 
 
 def _ensure_financial_year(name: str) -> FinancialYear:
@@ -143,22 +285,101 @@ def import_budget_workbook(*, file_obj, actor: User, unallocated_financial_year:
     workbook = load_workbook(file_obj, data_only=True)
     allocated_rows = _read_allocated_rows(workbook)
     unallocated_rows = _read_unallocated_rows(workbook)
+    if not (allocated_rows or unallocated_rows):
+        raise ValueError(
+            "Workbook must contain an 'Allocated Dates' or 'Unallocated Dates' sheet, "
+            "or another sheet with process upload headers and blank or approximate dates."
+        )
 
     for fy_name in sorted(_iter_financial_year_names(allocated_rows, unallocated_financial_year)):
         _ensure_financial_year(fy_name)
 
     created_events = 0
     updated_events = 0
+    users_created = 0
+    users_updated = 0
+
+    def ensure_process_admin_user(row: UploadRow, process_owner: ProcessOwner, process_type: ProcessType) -> None:
+        nonlocal users_created, users_updated
+        if not row.process_owner_email:
+            return
+
+        first_name, last_name = _owner_name_parts(row.process_owner)
+        user, created = User.objects.get_or_create(
+            email__iexact=row.process_owner_email,
+            defaults={
+                "email": row.process_owner_email,
+                "first_name": first_name,
+                "last_name": last_name,
+                "role": "PROCESS_ADMIN",
+                "assigned_process_owner": process_owner,
+                "is_active": True,
+            },
+        )
+        if created:
+            user.set_unusable_password()
+            user.save(update_fields=["password"])
+            user.assigned_process_types.add(process_type)
+            users_created += 1
+            return
+
+        protected_roles = {"SUPER_ADMIN", "CALENDAR_ADMIN"}
+        update_fields: list[str] = []
+        if user.first_name != first_name:
+            user.first_name = first_name
+            update_fields.append("first_name")
+        if user.last_name != last_name:
+            user.last_name = last_name
+            update_fields.append("last_name")
+        if user.role not in protected_roles and user.role != "PROCESS_ADMIN":
+            user.role = "PROCESS_ADMIN"
+            update_fields.append("role")
+        if user.assigned_process_owner_id in {None, process_owner.id} and user.assigned_process_owner_id != process_owner.id:
+            user.assigned_process_owner = process_owner
+            update_fields.append("assigned_process_owner")
+        if not user.is_active:
+            user.is_active = True
+            update_fields.append("is_active")
+        if update_fields:
+            user.save(update_fields=update_fields + ["updated_at"])
+            users_updated += 1
+        if not user.assigned_process_types.filter(id=process_type.id).exists():
+            user.assigned_process_types.add(process_type)
+            if not update_fields:
+                users_updated += 1
 
     def upsert_event(row: UploadRow, fy_name: str) -> None:
         nonlocal created_events, updated_events
         process_type, _ = ProcessType.objects.get_or_create(name=row.process_type)
-        process_owner, _ = ProcessOwner.objects.get_or_create(name=row.process_owner)
+        process_owner, _ = ProcessOwner.objects.get_or_create(
+            name=row.process_owner,
+            defaults={
+                "email": row.process_owner_email,
+                "cd": row.process_owner_cd,
+                "division": row.process_owner_division,
+            },
+        )
+        owner_updates: list[str] = []
+        if row.process_owner_email and not process_owner.email:
+            process_owner.email = row.process_owner_email
+            owner_updates.append("email")
+        if row.process_owner_cd and not process_owner.cd:
+            process_owner.cd = row.process_owner_cd
+            owner_updates.append("cd")
+        if row.process_owner_division and not process_owner.division:
+            process_owner.division = row.process_owner_division
+            owner_updates.append("division")
+        if owner_updates:
+            process_owner.save(update_fields=owner_updates + ["updated_at"])
+        if not process_owner.process_types.filter(id=process_type.id).exists():
+            process_owner.process_types.add(process_type)
+        ensure_process_admin_user(row, process_owner, process_type)
         financial_year = FinancialYear.objects.get(name=fy_name)
         existing_queryset = CalendarEvent.objects.filter(
             title=row.title,
             start_date=row.start_date,
             is_unallocated=row.is_unallocated,
+            unallocated_window=row.unallocated_window,
             process_owner=process_owner,
             financial_year=financial_year,
         )
@@ -168,14 +389,15 @@ def import_budget_workbook(*, file_obj, actor: User, unallocated_financial_year:
                 title=row.title,
                 start_date=row.start_date,
                 is_unallocated=row.is_unallocated,
+                unallocated_window=row.unallocated_window,
                 process_owner=process_owner,
                 financial_year=financial_year,
                 description=row.description,
                 process_type=process_type,
                 end_date=None,
-                summary_item=False,
+                summary_item=row.summary_item,
                 all_day=True,
-                process_category="internal",
+                process_category=row.process_category,
                 reminder_days=row.reminder_days,
                 reminder_priority="standard",
                 status="active",
@@ -189,8 +411,10 @@ def import_budget_workbook(*, file_obj, actor: User, unallocated_financial_year:
             description=row.description,
             process_type=process_type,
             end_date=None,
+            unallocated_window=row.unallocated_window,
+            summary_item=row.summary_item,
             all_day=True,
-            process_category="internal",
+            process_category=row.process_category,
             reminder_days=row.reminder_days,
             reminder_priority="standard",
             status="active",
@@ -199,13 +423,15 @@ def import_budget_workbook(*, file_obj, actor: User, unallocated_financial_year:
         updated_events += existing_count
 
     for row in allocated_rows:
-        upsert_event(row, _fy_name_for_date(row.start_date))
+        upsert_event(row, _fy_name_for_date(row.start_date) if row.start_date else unallocated_financial_year)
     for row in unallocated_rows:
         upsert_event(row, unallocated_financial_year)
 
     return {
-        "allocated_rows_processed": len(allocated_rows),
-        "unallocated_rows_processed": len(unallocated_rows),
+        "allocated_rows_processed": sum(1 for row in allocated_rows if not row.is_unallocated),
+        "unallocated_rows_processed": sum(1 for row in allocated_rows if row.is_unallocated) + len(unallocated_rows),
         "events_created": created_events,
         "events_updated": updated_events,
+        "process_admin_users_created": users_created,
+        "process_admin_users_updated": users_updated,
     }

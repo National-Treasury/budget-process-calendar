@@ -10,6 +10,7 @@ def duplicate_event(*, event: CalendarEvent, actor) -> CalendarEvent:
         start_date=event.start_date,
         end_date=event.end_date,
         is_unallocated=event.is_unallocated,
+        unallocated_window=event.unallocated_window,
         summary_item=event.summary_item,
         all_day=event.all_day,
         financial_year=event.financial_year,

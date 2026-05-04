@@ -7,6 +7,7 @@ export interface UserCreatePayload {
   last_name: string;
   role: Role;
   assigned_process_owner?: number | null;
+  assigned_process_types?: number[];
 }
 
 export type UserUpdatePayload = Partial<UserCreatePayload>;

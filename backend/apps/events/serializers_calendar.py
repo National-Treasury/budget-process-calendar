@@ -17,6 +17,7 @@ class CalendarEventSummarySerializer(serializers.ModelSerializer):
             "description",
             "start_date",
             "end_date",
+            "unallocated_window",
             "summary_item",
             "all_day",
             "financial_year",

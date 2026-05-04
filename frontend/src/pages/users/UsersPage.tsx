@@ -11,6 +11,7 @@ import Pagination from "../../components/ui/Pagination";
 import PageCard from "../../components/ui/PageCard";
 import Select from "../../components/ui/Select";
 import { listProcessOwners } from "../../features/process-owners/api";
+import { listProcessTypes } from "../../features/process-types/api";
 import { createUser, deleteUser, listUsers, updateUser } from "../../features/users/api";
 import { getStoredUser } from "../../lib/auth";
 import { getErrorMessage, hasRole, ROLE_LABELS } from "../../lib/utils";
@@ -48,14 +49,27 @@ export default function UsersPage() {
     queryFn: () => listProcessOwners({ page_size: 100 }),
     enabled: isSuperAdmin,
   });
+  const processTypesQuery = useQuery({
+    queryKey: ["user-form", "process-types"],
+    queryFn: () => listProcessTypes({ page_size: 100 }),
+    enabled: isSuperAdmin,
+  });
 
   const processOwnerOptions: SelectOption[] = useMemo(
     () =>
       processOwnersQuery.data?.items.map((po) => ({
-        label: po.name,
+        label: po.cd || po.name,
         value: po.id,
       })) ?? [],
     [processOwnersQuery.data],
+  );
+  const processTypeOptions: SelectOption[] = useMemo(
+    () =>
+      processTypesQuery.data?.items.map((processType) => ({
+        label: processType.name,
+        value: processType.id,
+      })) ?? [],
+    [processTypesQuery.data],
   );
 
   const createUserMutation = useMutation({
@@ -103,6 +117,10 @@ export default function UsersPage() {
       {
         header: "Group (Process)",
         render: (row: AuthUser) => row.assigned_process_owner_name || (hasRole(row.role, ["SUPER_ADMIN", "CALENDAR_ADMIN"]) ? "N/A" : "-"),
+      },
+      {
+        header: "Process Types",
+        render: (row: AuthUser) => row.assigned_process_type_names?.join(", ") || "-",
       },
       { header: "Created", render: (row: AuthUser) => new Date(row.created_at).toLocaleDateString("en-ZA") },
       {
@@ -225,10 +243,12 @@ export default function UsersPage() {
                   last_name: editing.last_name,
                   role: editing.role,
                   assigned_process_owner: editing.assigned_process_owner,
+                  assigned_process_types: editing.assigned_process_types,
                 }
                 : undefined
             }
             processOwnerOptions={processOwnerOptions}
+            processTypeOptions={processTypeOptions}
             submitLabel={editing ? "Save changes" : "Add user"}
             isSubmitting={createUserMutation.isPending || updateUserMutation.isPending}
             submitError={

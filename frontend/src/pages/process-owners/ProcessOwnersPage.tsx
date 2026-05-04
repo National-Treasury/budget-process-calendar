@@ -12,6 +12,7 @@ import {
   listProcessOwners,
   updateProcessOwner,
 } from "../../features/process-owners/api";
+import { listProcessTypes } from "../../features/process-types/api";
 import { listUsers } from "../../features/users/api";
 import { getStoredUser } from "../../lib/auth";
 import { getErrorMessage, hasRole } from "../../lib/utils";
@@ -24,6 +25,11 @@ export default function ProcessOwnersPage() {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<ProcessOwner | null>(null);
   const query = useQuery({ queryKey: ["process-owners"], queryFn: () => listProcessOwners() });
+  const processTypesQuery = useQuery({
+    queryKey: ["process-owner-form", "process-types"],
+    queryFn: () => listProcessTypes({ page_size: 100 }),
+    enabled: canManage,
+  });
   const usersQuery = useQuery({
     queryKey: ["process-owner-form", "users"],
     queryFn: () => listUsers({ page_size: 100, ordering: "email" }),
@@ -56,7 +62,9 @@ export default function ProcessOwnersPage() {
     () => [
       { header: "Name", render: (row: ProcessOwner) => <span className="font-medium text-slate-900">{row.name}</span> },
       { header: "Email", render: (row: ProcessOwner) => row.email || "-" },
-      { header: "Description", render: (row: ProcessOwner) => row.description || "-" },
+      { header: "CD", render: (row: ProcessOwner) => row.cd || "-" },
+      { header: "Division", render: (row: ProcessOwner) => row.division || "-" },
+      { header: "Process Type", render: (row: ProcessOwner) => row.process_type_names?.join(", ") || "-" },
       {
         header: "Responsible users",
         render: (row: ProcessOwner) =>
@@ -113,6 +121,15 @@ export default function ProcessOwnersPage() {
     [usersQuery.data],
   );
 
+  const processTypeOptions = useMemo(
+    () =>
+      (processTypesQuery.data?.items ?? []).map((processType) => ({
+        value: processType.id,
+        label: processType.name,
+      })),
+    [processTypesQuery.data],
+  );
+
   return (
     <AppShell>
       <CrudPage
@@ -161,13 +178,17 @@ export default function ProcessOwnersPage() {
                 ? {
                   name: editing.name,
                   email: editing.email,
-                  description: editing.description,
+                  cd: editing.cd,
+                  division: editing.division,
+                  process_types: editing.process_types,
                   is_active: editing.is_active,
+                  responsible_users: editing.responsible_users,
                 }
                 : undefined
             }
             isSubmitting={mutation.isPending}
             submitError={mutation.isError ? getErrorMessage(mutation.error, "Unable to save the process owner.") : undefined}
+            processTypeOptions={processTypeOptions}
             responsibleUserOptions={responsibleUserOptions}
             onCancel={() => {
               mutation.reset();

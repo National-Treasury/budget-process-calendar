@@ -16,6 +16,7 @@ class EventChangeService:
     TRACKED_FIELDS = [
         "title",
         "description",
+        "unallocated_window",
         "start_date",
         "end_date",
         "is_unallocated",

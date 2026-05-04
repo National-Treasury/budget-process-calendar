@@ -31,6 +31,7 @@ class CalendarEvent(models.Model):
     start_date = models.DateField(null=True, blank=True)
     end_date = models.DateField(null=True, blank=True)
     is_unallocated = models.BooleanField(default=False)
+    unallocated_window = models.CharField(max_length=255, blank=True)
     summary_item = models.BooleanField(default=False)
     all_day = models.BooleanField(default=True)
     financial_year = models.ForeignKey(FinancialYear, on_delete=models.CASCADE, related_name="events")

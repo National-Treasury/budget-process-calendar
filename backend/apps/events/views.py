@@ -8,7 +8,7 @@ from django.db import IntegrityError
 
 from apps.audits.services import create_audit_log
 from apps.common.api_response import ok
-from apps.common.permissions import IsEditorOrAbove, IsSuperAdmin, IsViewerOrReadOnly
+from apps.common.permissions import IsEditorOrAbove, IsSuperAdmin, IsViewerOrAbove, IsViewerOrReadOnly
 from apps.events.filters import CalendarEventFilter
 from apps.events.models import CalendarEvent, RecurringEvent
 from apps.events.serializers import (

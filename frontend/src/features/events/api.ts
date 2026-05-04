@@ -40,6 +40,7 @@ export interface CalendarEventPayload {
   start_date: string | null;
   end_date: string | null;
   is_unallocated: boolean;
+  unallocated_window: string;
   summary_item: boolean;
   all_day: boolean;
   financial_year: number;
@@ -55,6 +56,8 @@ export interface BulkUploadResponse {
   unallocated_rows_processed: number;
   events_created: number;
   events_updated: number;
+  process_admin_users_created: number;
+  process_admin_users_updated: number;
 }
 
 export async function listEvents(params?: EventListParams) {
@@ -148,6 +151,7 @@ export async function inlineEditEvent(
     process_type: number;
     all_day: boolean;
     is_unallocated: boolean;
+    unallocated_window: string;
     summary_item: boolean;
     start_date: string | null;
     end_date: string | null;

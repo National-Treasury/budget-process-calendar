@@ -18,6 +18,7 @@ def on_calendar_event_pre_save(sender, instance: CalendarEvent, raw: bool, **kwa
             "id",
             "title",
             "description",
+            "unallocated_window",
             "start_date",
             "end_date",
             "is_unallocated",

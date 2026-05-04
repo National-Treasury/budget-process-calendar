@@ -114,6 +114,7 @@ class EventMoveRequestSerializer(serializers.Serializer):
 class EventInlineUpdateSerializer(serializers.Serializer):
     title = serializers.CharField(required=False, max_length=255)
     description = serializers.CharField(required=False, allow_blank=True)
+    unallocated_window = serializers.CharField(required=False, allow_blank=True, max_length=255)
     reminder_days = serializers.IntegerField(required=False, min_value=0)
     reminder_priority = serializers.ChoiceField(choices=CalendarEvent.REMINDER_PRIORITY_CHOICES, required=False)
     status = serializers.ChoiceField(choices=CalendarEvent.STATUS_CHOICES, required=False)

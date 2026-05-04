@@ -10,6 +10,8 @@ export interface AuthUser {
   role: Role;
   assigned_process_owner: number | null;
   assigned_process_owner_name: string | null;
+  assigned_process_types: number[];
+  assigned_process_type_names: string[];
   created_at: string;
 }
 
@@ -43,7 +45,10 @@ export interface ProcessOwner {
   id: number;
   name: string;
   email: string;
-  description: string;
+  cd: string;
+  division: string;
+  process_types: number[];
+  process_type_names: string[];
   is_active: boolean;
   responsible_users: number[];
   responsible_users_details: AuthUser[];
@@ -71,6 +76,7 @@ export interface CalendarEvent {
   start_date: string | null;
   end_date: string | null;
   is_unallocated: boolean;
+  unallocated_window: string;
   summary_item: boolean;
   all_day: boolean;
   financial_year: number;
