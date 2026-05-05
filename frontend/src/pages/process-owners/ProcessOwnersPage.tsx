@@ -16,7 +16,7 @@ import { listProcessTypes } from "../../features/process-types/api";
 import { listUsers } from "../../features/users/api";
 import { getStoredUser } from "../../lib/auth";
 import { getErrorMessage, hasRole } from "../../lib/utils";
-import type { ProcessOwner } from "../../types";
+import type { AuthUser, ProcessOwner, SelectOption } from "../../types";
 
 export default function ProcessOwnersPage() {
   const queryClient = useQueryClient();
@@ -25,14 +25,14 @@ export default function ProcessOwnersPage() {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<ProcessOwner | null>(null);
   const query = useQuery({ queryKey: ["process-owners"], queryFn: () => listProcessOwners() });
+  const usersQuery = useQuery({
+    queryKey: ["process-owner-form", "users"],
+    queryFn: () => listUsers({ page_size: 100, ordering: "first_name" }),
+    enabled: canManage,
+  });
   const processTypesQuery = useQuery({
     queryKey: ["process-owner-form", "process-types"],
     queryFn: () => listProcessTypes({ page_size: 100 }),
-    enabled: canManage,
-  });
-  const usersQuery = useQuery({
-    queryKey: ["process-owner-form", "users"],
-    queryFn: () => listUsers({ page_size: 100, ordering: "email" }),
     enabled: canManage,
   });
   const mutation = useMutation({
@@ -61,19 +61,9 @@ export default function ProcessOwnersPage() {
   const columns = useMemo(
     () => [
       { header: "Name", render: (row: ProcessOwner) => <span className="font-medium text-slate-900">{row.name}</span> },
-      { header: "Email", render: (row: ProcessOwner) => row.email || "-" },
       { header: "CD", render: (row: ProcessOwner) => row.cd || "-" },
       { header: "Division", render: (row: ProcessOwner) => row.division || "-" },
-      { header: "Process Type", render: (row: ProcessOwner) => row.process_type_names?.join(", ") || "-" },
-      {
-        header: "Responsible users",
-        render: (row: ProcessOwner) =>
-          row.responsible_users_details?.length
-            ? row.responsible_users_details
-              .map((responsibleUser) => `${responsibleUser.first_name} ${responsibleUser.last_name}`.trim() || responsibleUser.email)
-              .join(", ")
-            : "-",
-      },
+      { header: "Process Types", render: (row: ProcessOwner) => row.process_type_names?.join(", ") || "-" },
       {
         header: "Status",
         render: (row: ProcessOwner) => <Badge tone={row.is_active ? "success" : "neutral"}>{row.is_active ? "Active" : "Inactive"}</Badge>,
@@ -112,16 +102,24 @@ export default function ProcessOwnersPage() {
     [canManage, deleteMutation, mutation],
   );
 
-  const responsibleUserOptions = useMemo(
-    () =>
-      (usersQuery.data?.items ?? []).map((userOption) => ({
-        value: userOption.id,
-        label: `${userOption.first_name} ${userOption.last_name}`.trim() || userOption.email,
-      })),
-    [usersQuery.data],
-  );
+  const userOptions: SelectOption[] = useMemo(() => {
+    const options = (usersQuery.data?.items ?? []).map((userOption: AuthUser) => {
+      const displayName = `${userOption.first_name} ${userOption.last_name}`.trim() || userOption.email;
+      return {
+        key: userOption.id,
+        label: displayName === userOption.email ? displayName : `${displayName} (${userOption.email})`,
+        value: displayName,
+      };
+    });
 
-  const processTypeOptions = useMemo(
+    if (editing?.name && !options.some((option) => option.value === editing.name)) {
+      return [{ key: `current-${editing.id}`, label: editing.name, value: editing.name }, ...options];
+    }
+
+    return options;
+  }, [editing, usersQuery.data]);
+
+  const processTypeOptions: SelectOption[] = useMemo(
     () =>
       (processTypesQuery.data?.items ?? []).map((processType) => ({
         value: processType.id,
@@ -177,19 +175,18 @@ export default function ProcessOwnersPage() {
               editing
                 ? {
                   name: editing.name,
-                  email: editing.email,
                   cd: editing.cd,
                   division: editing.division,
                   process_types: editing.process_types,
                   is_active: editing.is_active,
-                  responsible_users: editing.responsible_users,
                 }
                 : undefined
             }
             isSubmitting={mutation.isPending}
             submitError={mutation.isError ? getErrorMessage(mutation.error, "Unable to save the process owner.") : undefined}
+            userOptions={userOptions}
             processTypeOptions={processTypeOptions}
-            responsibleUserOptions={responsibleUserOptions}
+            usersLoading={usersQuery.isLoading}
             onCancel={() => {
               mutation.reset();
               setOpen(false);

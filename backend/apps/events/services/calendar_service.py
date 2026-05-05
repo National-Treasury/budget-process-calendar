@@ -78,7 +78,7 @@ def build_day_buckets(
         process_owner_id=process_owner_id,
         status=status,
     )
-    holidays = get_holidays_for_range(start_date, end_date, financial_year_id=financial_year_id)
+    holidays = get_holidays_for_range(start_date, end_date)
 
     event_map: dict[date, list[CalendarEvent]] = defaultdict(list)
     for event in events:

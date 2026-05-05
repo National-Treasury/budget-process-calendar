@@ -51,16 +51,10 @@ class ProcessType(models.Model):
 
 class ProcessOwner(models.Model):
     name = models.CharField(max_length=255, unique=True)
-    email = models.EmailField(blank=True)
     cd = models.CharField(max_length=255, blank=True)
     division = models.CharField(max_length=255, blank=True)
     process_types = models.ManyToManyField(ProcessType, blank=True, related_name="process_owners")
     is_active = models.BooleanField(default=True)
-    responsible_users = models.ManyToManyField(
-        "accounts.User",
-        blank=True,
-        related_name="responsible_process_owners",
-    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

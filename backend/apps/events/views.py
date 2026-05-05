@@ -43,13 +43,6 @@ class CalendarEventViewSet(viewsets.ModelViewSet):
     search_fields = ["title", "description"]
     ordering_fields = ["start_date", "end_date", "title", "created_at"]
 
-    def get_queryset(self):
-        queryset = super().get_queryset()
-        user = self.request.user
-        if user.is_authenticated and user.assigned_process_owner_id:
-            queryset = queryset.filter(process_owner=user.assigned_process_owner)
-        return queryset
-
     def get_permissions(self):
         if self.action in ["list", "retrieve"]:
             return [IsViewerOrReadOnly()]

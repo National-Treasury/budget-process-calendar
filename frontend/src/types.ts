@@ -8,8 +8,6 @@ export interface AuthUser {
   first_name: string;
   last_name: string;
   role: Role;
-  assigned_process_owner: number | null;
-  assigned_process_owner_name: string | null;
   assigned_process_types: number[];
   assigned_process_type_names: string[];
   created_at: string;
@@ -44,14 +42,11 @@ export interface ProcessType {
 export interface ProcessOwner {
   id: number;
   name: string;
-  email: string;
   cd: string;
   division: string;
   process_types: number[];
   process_type_names: string[];
   is_active: boolean;
-  responsible_users: number[];
-  responsible_users_details: AuthUser[];
   created_at: string;
   updated_at: string;
 }
@@ -181,6 +176,7 @@ export interface WebhookSubscription {
 }
 
 export interface SelectOption {
+  key?: string | number;
   label: string;
   value: string | number;
 }

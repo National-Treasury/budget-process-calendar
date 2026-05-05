@@ -4,6 +4,7 @@ import { cn } from "../../lib/utils";
 import FormField from "./FormField";
 
 interface SelectOption {
+  key?: string | number;
   label: string;
   value: string | number;
 }
@@ -32,7 +33,7 @@ const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select(
       >
         {placeholder ? <option value="">{placeholder}</option> : null}
         {options.map((option) => (
-          <option key={option.value} value={option.value}>
+          <option key={option.key ?? option.value} value={option.value}>
             {option.label}
           </option>
         ))}

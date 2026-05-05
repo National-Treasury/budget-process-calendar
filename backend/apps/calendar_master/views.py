@@ -1,5 +1,6 @@
 from rest_framework import viewsets
 from rest_framework.exceptions import ValidationError
+from django.db.models import ProtectedError
 
 from apps.audits.services import create_audit_log
 from apps.common.permissions import IsCalendarAdmin, IsViewerOrReadOnly
@@ -52,9 +53,25 @@ class ProcessTypeViewSet(AdminWriteMixin, viewsets.ModelViewSet):
     queryset = ProcessType.objects.all()
     serializer_class = ProcessTypeSerializer
 
+    def perform_destroy(self, instance):
+        linked_events = instance.events.count()
+        if linked_events > 0:
+            raise ValidationError(
+                {
+                    "detail": (
+                        f"This process type is linked to {linked_events} event(s) and cannot be deleted. "
+                        "Set it to inactive instead."
+                    )
+                }
+            )
+        try:
+            return super().perform_destroy(instance)
+        except ProtectedError:
+            raise ValidationError({"detail": "This process type is in use and cannot be deleted. Set it to inactive instead."})
+
 
 class ProcessOwnerViewSet(AdminWriteMixin, viewsets.ModelViewSet):
-    queryset = ProcessOwner.objects.prefetch_related("responsible_users").all()
+    queryset = ProcessOwner.objects.prefetch_related("process_types").all()
     serializer_class = ProcessOwnerSerializer
 
 

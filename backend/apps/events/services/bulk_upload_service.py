@@ -146,7 +146,6 @@ class UploadRow:
     title: str
     process_type: str
     process_owner: str
-    process_owner_email: str
     process_owner_cd: str
     process_owner_division: str
     description: str
@@ -159,7 +158,7 @@ class UploadRow:
 
 
 def _read_allocated_sheet_rows(sheet) -> list[UploadRow]:
-    column_map, data_start_row, owner_is_person = _build_column_map(sheet, allocated=True)
+    column_map, data_start_row, _ = _build_column_map(sheet, allocated=True)
 
     rows: list[UploadRow] = []
     for row in sheet.iter_rows(min_row=data_start_row, values_only=True):
@@ -172,7 +171,6 @@ def _read_allocated_sheet_rows(sheet) -> list[UploadRow]:
         process_owner = _text(_cell(row, column_map, "process_owner"))
         process_owner_cd = _text(_cell(row, column_map, "cd"))
         process_owner_division = _text(_cell(row, column_map, "division"))
-        process_owner_email = _owner_email_from_name(process_owner) if owner_is_person else ""
         reminder_days = _parse_reminder_days(_cell(row, column_map, "reminder"))
         process_category = _parse_process_category(_cell(row, column_map, "process_category"))
         summary_item = _parse_summary_item(_cell(row, column_map, "summary_item"))
@@ -184,7 +182,6 @@ def _read_allocated_sheet_rows(sheet) -> list[UploadRow]:
                 title=title,
                 process_type=process_type,
                 process_owner=process_owner,
-                process_owner_email=process_owner_email,
                 process_owner_cd=process_owner_cd,
                 process_owner_division=process_owner_division,
                 description=description,
@@ -212,7 +209,7 @@ def _read_allocated_rows(workbook) -> list[UploadRow]:
 
 
 def _read_unallocated_sheet_rows(sheet) -> list[UploadRow]:
-    column_map, data_start_row, owner_is_person = _build_column_map(sheet, allocated=False)
+    column_map, data_start_row, _ = _build_column_map(sheet, allocated=False)
 
     rows: list[UploadRow] = []
     for row in sheet.iter_rows(min_row=data_start_row, values_only=True):
@@ -224,7 +221,6 @@ def _read_unallocated_sheet_rows(sheet) -> list[UploadRow]:
         process_owner = _text(_cell(row, column_map, "process_owner"))
         process_owner_cd = _text(_cell(row, column_map, "cd"))
         process_owner_division = _text(_cell(row, column_map, "division"))
-        process_owner_email = _owner_email_from_name(process_owner) if owner_is_person else ""
         reminder_days = _parse_reminder_days(_cell(row, column_map, "reminder"))
         process_category = _parse_process_category(_cell(row, column_map, "process_category"))
         summary_item = _parse_summary_item(_cell(row, column_map, "summary_item"))
@@ -238,7 +234,6 @@ def _read_unallocated_sheet_rows(sheet) -> list[UploadRow]:
                 title=title,
                 process_type=process_type,
                 process_owner=process_owner,
-                process_owner_email=process_owner_email,
                 process_owner_cd=process_owner_cd,
                 process_owner_division=process_owner_division,
                 description=description,
@@ -280,11 +275,19 @@ def _iter_financial_year_names(allocated_rows: Iterable[UploadRow], unallocated_
     return names
 
 
+def _unique_rows_by_owner(rows: Iterable[UploadRow]) -> dict[str, UploadRow]:
+    owner_rows: dict[str, UploadRow] = {}
+    for row in rows:
+        owner_rows.setdefault(row.process_owner, row)
+    return owner_rows
+
+
 @transaction.atomic
 def import_budget_workbook(*, file_obj, actor: User, unallocated_financial_year: str) -> dict:
     workbook = load_workbook(file_obj, data_only=True)
     allocated_rows = _read_allocated_rows(workbook)
     unallocated_rows = _read_unallocated_rows(workbook)
+    all_rows = allocated_rows + unallocated_rows
     if not (allocated_rows or unallocated_rows):
         raise ValueError(
             "Workbook must contain an 'Allocated Dates' or 'Unallocated Dates' sheet, "
@@ -298,82 +301,120 @@ def import_budget_workbook(*, file_obj, actor: User, unallocated_financial_year:
     updated_events = 0
     users_created = 0
     users_updated = 0
+    process_types_created = 0
+    process_types_updated = 0
+    process_owners_created = 0
+    process_owners_updated = 0
 
-    def ensure_process_admin_user(row: UploadRow, process_owner: ProcessOwner, process_type: ProcessType) -> None:
+    process_admin_users_by_owner: dict[str, User] = {}
+    process_types_by_name: dict[str, ProcessType] = {}
+    process_owners_by_name: dict[str, ProcessOwner] = {}
+
+    def upsert_process_admin_users(rows: Iterable[UploadRow]) -> None:
         nonlocal users_created, users_updated
-        if not row.process_owner_email:
-            return
+        for row in _unique_rows_by_owner(rows).values():
+            process_owner_email = _owner_email_from_name(row.process_owner)
+            if not process_owner_email:
+                continue
 
-        first_name, last_name = _owner_name_parts(row.process_owner)
-        user, created = User.objects.get_or_create(
-            email__iexact=row.process_owner_email,
-            defaults={
-                "email": row.process_owner_email,
-                "first_name": first_name,
-                "last_name": last_name,
-                "role": "PROCESS_ADMIN",
-                "assigned_process_owner": process_owner,
-                "is_active": True,
-            },
-        )
-        if created:
-            user.set_unusable_password()
-            user.save(update_fields=["password"])
-            user.assigned_process_types.add(process_type)
-            users_created += 1
-            return
+            first_name, last_name = _owner_name_parts(row.process_owner)
+            user, created = User.objects.get_or_create(
+                email__iexact=process_owner_email,
+                defaults={
+                    "email": process_owner_email,
+                    "first_name": first_name,
+                    "last_name": last_name,
+                    "role": "PROCESS_ADMIN",
+                    "is_active": True,
+                },
+            )
+            if created:
+                user.set_unusable_password()
+                user.save(update_fields=["password"])
+                users_created += 1
+            else:
+                protected_roles = {"SUPER_ADMIN", "CALENDAR_ADMIN"}
+                update_fields: list[str] = []
+                if user.first_name != first_name:
+                    user.first_name = first_name
+                    update_fields.append("first_name")
+                if user.last_name != last_name:
+                    user.last_name = last_name
+                    update_fields.append("last_name")
+                if user.role not in protected_roles and user.role != "PROCESS_ADMIN":
+                    user.role = "PROCESS_ADMIN"
+                    update_fields.append("role")
+                if not user.is_active:
+                    user.is_active = True
+                    update_fields.append("is_active")
+                if update_fields:
+                    user.save(update_fields=update_fields + ["updated_at"])
+                    users_updated += 1
+            process_admin_users_by_owner[row.process_owner] = user
 
-        protected_roles = {"SUPER_ADMIN", "CALENDAR_ADMIN"}
-        update_fields: list[str] = []
-        if user.first_name != first_name:
-            user.first_name = first_name
-            update_fields.append("first_name")
-        if user.last_name != last_name:
-            user.last_name = last_name
-            update_fields.append("last_name")
-        if user.role not in protected_roles and user.role != "PROCESS_ADMIN":
-            user.role = "PROCESS_ADMIN"
-            update_fields.append("role")
-        if user.assigned_process_owner_id in {None, process_owner.id} and user.assigned_process_owner_id != process_owner.id:
-            user.assigned_process_owner = process_owner
-            update_fields.append("assigned_process_owner")
-        if not user.is_active:
-            user.is_active = True
-            update_fields.append("is_active")
-        if update_fields:
-            user.save(update_fields=update_fields + ["updated_at"])
-            users_updated += 1
-        if not user.assigned_process_types.filter(id=process_type.id).exists():
-            user.assigned_process_types.add(process_type)
-            if not update_fields:
+    def upsert_process_types(rows: Iterable[UploadRow]) -> None:
+        nonlocal process_types_created, process_types_updated
+        for process_type_name in sorted({row.process_type for row in rows}):
+            process_type, created = ProcessType.objects.get_or_create(name=process_type_name)
+            if created:
+                process_types_created += 1
+            elif not process_type.is_active:
+                process_type.is_active = True
+                process_type.save(update_fields=["is_active", "updated_at"])
+                process_types_updated += 1
+            process_types_by_name[process_type_name] = process_type
+
+    def upsert_process_owners(rows: Iterable[UploadRow]) -> None:
+        nonlocal process_owners_created, process_owners_updated
+        for row in _unique_rows_by_owner(rows).values():
+            process_owner, created = ProcessOwner.objects.get_or_create(
+                name=row.process_owner,
+                defaults={
+                    "cd": row.process_owner_cd,
+                    "division": row.process_owner_division,
+                },
+            )
+            if created:
+                process_owners_created += 1
+            else:
+                owner_updates: list[str] = []
+                if row.process_owner_cd and process_owner.cd != row.process_owner_cd:
+                    process_owner.cd = row.process_owner_cd
+                    owner_updates.append("cd")
+                if row.process_owner_division and process_owner.division != row.process_owner_division:
+                    process_owner.division = row.process_owner_division
+                    owner_updates.append("division")
+                if owner_updates:
+                    process_owner.save(update_fields=owner_updates + ["updated_at"])
+                    process_owners_updated += 1
+            process_owners_by_name[row.process_owner] = process_owner
+
+    def link_ownership(rows: Iterable[UploadRow]) -> None:
+        nonlocal users_updated
+        linked_user_ids: set[tuple[int, int]] = set()
+        linked_owner_ids: set[tuple[int, int]] = set()
+        for row in rows:
+            process_type = process_types_by_name[row.process_type]
+            process_owner = process_owners_by_name[row.process_owner]
+
+            owner_link = (process_owner.id, process_type.id)
+            if owner_link not in linked_owner_ids and not process_owner.process_types.filter(id=process_type.id).exists():
+                process_owner.process_types.add(process_type)
+            linked_owner_ids.add(owner_link)
+
+            user = process_admin_users_by_owner.get(row.process_owner)
+            if not user:
+                continue
+            user_link = (user.id, process_type.id)
+            if user_link not in linked_user_ids and not user.assigned_process_types.filter(id=process_type.id).exists():
+                user.assigned_process_types.add(process_type)
                 users_updated += 1
+            linked_user_ids.add(user_link)
 
     def upsert_event(row: UploadRow, fy_name: str) -> None:
         nonlocal created_events, updated_events
-        process_type, _ = ProcessType.objects.get_or_create(name=row.process_type)
-        process_owner, _ = ProcessOwner.objects.get_or_create(
-            name=row.process_owner,
-            defaults={
-                "email": row.process_owner_email,
-                "cd": row.process_owner_cd,
-                "division": row.process_owner_division,
-            },
-        )
-        owner_updates: list[str] = []
-        if row.process_owner_email and not process_owner.email:
-            process_owner.email = row.process_owner_email
-            owner_updates.append("email")
-        if row.process_owner_cd and not process_owner.cd:
-            process_owner.cd = row.process_owner_cd
-            owner_updates.append("cd")
-        if row.process_owner_division and not process_owner.division:
-            process_owner.division = row.process_owner_division
-            owner_updates.append("division")
-        if owner_updates:
-            process_owner.save(update_fields=owner_updates + ["updated_at"])
-        if not process_owner.process_types.filter(id=process_type.id).exists():
-            process_owner.process_types.add(process_type)
-        ensure_process_admin_user(row, process_owner, process_type)
+        process_type = process_types_by_name[row.process_type]
+        process_owner = process_owners_by_name[row.process_owner]
         financial_year = FinancialYear.objects.get(name=fy_name)
         existing_queryset = CalendarEvent.objects.filter(
             title=row.title,
@@ -422,6 +463,11 @@ def import_budget_workbook(*, file_obj, actor: User, unallocated_financial_year:
         )
         updated_events += existing_count
 
+    upsert_process_admin_users(all_rows)
+    upsert_process_types(all_rows)
+    upsert_process_owners(all_rows)
+    link_ownership(all_rows)
+
     for row in allocated_rows:
         upsert_event(row, _fy_name_for_date(row.start_date) if row.start_date else unallocated_financial_year)
     for row in unallocated_rows:
@@ -434,4 +480,8 @@ def import_budget_workbook(*, file_obj, actor: User, unallocated_financial_year:
         "events_updated": updated_events,
         "process_admin_users_created": users_created,
         "process_admin_users_updated": users_updated,
+        "process_types_created": process_types_created,
+        "process_types_updated": process_types_updated,
+        "process_owners_created": process_owners_created,
+        "process_owners_updated": process_owners_updated,
     }

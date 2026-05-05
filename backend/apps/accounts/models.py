@@ -46,13 +46,6 @@ class User(AbstractUser):
     username = None
     email = models.EmailField(unique=True)
     role = models.CharField(max_length=30, choices=ROLE_CHOICES, default="VIEWER")
-    assigned_process_owner = models.ForeignKey(
-        "calendar_master.ProcessOwner",
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="assigned_users",
-    )
     assigned_process_types = models.ManyToManyField(
         "calendar_master.ProcessType",
         blank=True,

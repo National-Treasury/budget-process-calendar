@@ -10,7 +10,6 @@ import Input from "../../components/ui/Input";
 import Pagination from "../../components/ui/Pagination";
 import PageCard from "../../components/ui/PageCard";
 import Select from "../../components/ui/Select";
-import { listProcessOwners } from "../../features/process-owners/api";
 import { listProcessTypes } from "../../features/process-types/api";
 import { createUser, deleteUser, listUsers, updateUser } from "../../features/users/api";
 import { getStoredUser } from "../../lib/auth";
@@ -20,7 +19,6 @@ import type { AuthUser, SelectOption } from "../../types";
 export default function UsersPage() {
   const queryClient = useQueryClient();
   const user = getStoredUser();
-  const isSuperAdmin = hasRole(user?.role, ["SUPER_ADMIN"]);
   const canManage = hasRole(user?.role, ["SUPER_ADMIN", "PROCESS_ADMIN"]);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<AuthUser | null>(null);
@@ -43,34 +41,11 @@ export default function UsersPage() {
       }),
     enabled: canManage,
   });
-
-  const processOwnersQuery = useQuery({
-    queryKey: ["process-owners"],
-    queryFn: () => listProcessOwners({ page_size: 100 }),
-    enabled: isSuperAdmin,
-  });
   const processTypesQuery = useQuery({
     queryKey: ["user-form", "process-types"],
     queryFn: () => listProcessTypes({ page_size: 100 }),
-    enabled: isSuperAdmin,
+    enabled: canManage,
   });
-
-  const processOwnerOptions: SelectOption[] = useMemo(
-    () =>
-      processOwnersQuery.data?.items.map((po) => ({
-        label: po.cd || po.name,
-        value: po.id,
-      })) ?? [],
-    [processOwnersQuery.data],
-  );
-  const processTypeOptions: SelectOption[] = useMemo(
-    () =>
-      processTypesQuery.data?.items.map((processType) => ({
-        label: processType.name,
-        value: processType.id,
-      })) ?? [],
-    [processTypesQuery.data],
-  );
 
   const createUserMutation = useMutation({
     mutationFn: createUser,
@@ -115,15 +90,6 @@ export default function UsersPage() {
       },
       { header: "Role", render: (row: AuthUser) => <Badge tone="neutral">{ROLE_LABELS[row.role]}</Badge> },
       {
-        header: "Group (Process)",
-        render: (row: AuthUser) => row.assigned_process_owner_name || (hasRole(row.role, ["SUPER_ADMIN", "CALENDAR_ADMIN"]) ? "N/A" : "-"),
-      },
-      {
-        header: "Process Types",
-        render: (row: AuthUser) => row.assigned_process_type_names?.join(", ") || "-",
-      },
-      { header: "Created", render: (row: AuthUser) => new Date(row.created_at).toLocaleDateString("en-ZA") },
-      {
         header: "Actions",
         render: (row: AuthUser) => (
           <div className="flex flex-wrap gap-2">
@@ -154,6 +120,15 @@ export default function UsersPage() {
       },
     ],
     [createUserMutation, deleteUserMutation, updateUserMutation, user?.id],
+  );
+
+  const processTypeOptions: SelectOption[] = useMemo(
+    () =>
+      (processTypesQuery.data?.items ?? []).map((processType) => ({
+        value: processType.id,
+        label: processType.name,
+      })),
+    [processTypesQuery.data],
   );
 
   if (!canManage) {
@@ -242,12 +217,10 @@ export default function UsersPage() {
                   first_name: editing.first_name,
                   last_name: editing.last_name,
                   role: editing.role,
-                  assigned_process_owner: editing.assigned_process_owner,
                   assigned_process_types: editing.assigned_process_types,
                 }
                 : undefined
             }
-            processOwnerOptions={processOwnerOptions}
             processTypeOptions={processTypeOptions}
             submitLabel={editing ? "Save changes" : "Add user"}
             isSubmitting={createUserMutation.isPending || updateUserMutation.isPending}

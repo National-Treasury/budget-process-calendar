@@ -18,11 +18,10 @@ class UserAdmin(BaseUserAdmin):
             {
                 "fields": (
                     "role",
+                    "assigned_process_types",
                     "is_active",
                     "is_staff",
                     "is_superuser",
-                    "groups",
-                    "user_permissions",
                 )
             },
         ),
@@ -45,3 +44,4 @@ class UserAdmin(BaseUserAdmin):
         ),
     )
     search_fields = ("email", "first_name", "last_name")
+    filter_horizontal = ("assigned_process_types",)

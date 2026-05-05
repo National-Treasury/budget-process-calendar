@@ -21,6 +21,10 @@ class IsProcessAdmin(HasPlatformRole):
     allowed_roles = ["SUPER_ADMIN", "PROCESS_ADMIN"]
 
 
+class IsUserDirectoryReader(HasPlatformRole):
+    allowed_roles = ["SUPER_ADMIN", "CALENDAR_ADMIN", "PROCESS_ADMIN"]
+
+
 class IsEditorOrAbove(HasPlatformRole):
     allowed_roles = ["SUPER_ADMIN", "CALENDAR_ADMIN", "PROCESS_ADMIN", "EDITOR"]
 

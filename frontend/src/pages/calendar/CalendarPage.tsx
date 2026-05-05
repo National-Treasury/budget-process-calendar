@@ -23,6 +23,7 @@ import { listProcessTypes } from "../../features/process-types/api";
 import { getStoredUser } from "../../lib/auth";
 import { getErrorMessage, hasRole } from "../../lib/utils";
 import type { CalendarAnnualResponse, CalendarEventSummary, CalendarMonthlyResponse } from "../../features/calendar/types";
+import type { FinancialYear } from "../../types";
 
 type ViewMode = "monthly" | "annual";
 type DisplayMode = "grid" | "list";
@@ -60,6 +61,26 @@ function resolveMonthYearForFinancialYear(
   }
 
   return { year: start.year, month: start.month };
+}
+
+function getLocalIsoDate(value: Date): string {
+  const year = value.getFullYear();
+  const month = String(value.getMonth() + 1).padStart(2, "0");
+  const day = String(value.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function findFinancialYearForDate(financialYears: FinancialYear[] | undefined, value: Date): FinancialYear | undefined {
+  const isoDate = getLocalIsoDate(value);
+  return financialYears?.find((financialYear) => financialYear.start_date <= isoDate && financialYear.end_date >= isoDate);
+}
+
+function findFinancialYearForDisplayedMonth(financialYears: FinancialYear[] | undefined, year: number, month: number): FinancialYear | undefined {
+  if (!Number.isFinite(year) || !Number.isFinite(month) || month < 1 || month > 12) {
+    return undefined;
+  }
+  const monthIsoDate = `${year}-${String(month).padStart(2, "0")}-01`;
+  return financialYears?.find((financialYear) => financialYear.start_date <= monthIsoDate && financialYear.end_date >= monthIsoDate);
 }
 
 function applyCalendarFiltersToMonthlyData(data: CalendarMonthlyResponse, filters: CalendarFilterValues): CalendarMonthlyResponse {
@@ -143,19 +164,27 @@ export default function CalendarPage() {
   const ownersQuery = useQuery({ queryKey: ["calendar-filter", "process-owners"], queryFn: () => listProcessOwners({ page_size: 100 }) });
 
   useEffect(() => {
-    if (!filters.financial_year && yearsQuery.data?.items.length) {
-      const activeYear = yearsQuery.data.items.find((item) => item.is_active) ?? yearsQuery.data.items[0];
-      const next = new URLSearchParams(searchParams);
-      next.set("financial_year", String(activeYear.id));
-      const preferredMonth = Number(searchParams.get("month") ?? month);
-      const resolved = resolveMonthYearForFinancialYear(activeYear.start_date, activeYear.end_date, preferredMonth);
-      if (resolved) {
-        next.set("year", String(resolved.year));
-        next.set("month", String(resolved.month));
-      }
+    if (!yearsQuery.data?.items.length) {
+      return;
+    }
+
+    const next = new URLSearchParams(searchParams);
+    if (!filters.financial_year) {
+      const currentFinancialYear = findFinancialYearForDate(yearsQuery.data.items, today);
+      const defaultFinancialYear = currentFinancialYear ?? yearsQuery.data.items.find((item) => item.is_active) ?? yearsQuery.data.items[0];
+      next.set("financial_year", String(defaultFinancialYear.id));
+      next.set("year", String(today.getFullYear()));
+      next.set("month", String(today.getMonth() + 1));
+      setSearchParams(next, { replace: true });
+      return;
+    }
+
+    const displayedFinancialYear = findFinancialYearForDisplayedMonth(yearsQuery.data.items, year, month);
+    if (displayedFinancialYear && String(displayedFinancialYear.id) !== filters.financial_year) {
+      next.set("financial_year", String(displayedFinancialYear.id));
       setSearchParams(next, { replace: true });
     }
-  }, [filters.financial_year, month, searchParams, setSearchParams, yearsQuery.data]);
+  }, [filters.financial_year, month, searchParams, setSearchParams, today, year, yearsQuery.data]);
 
   const monthlyQuery = useMonthlyCalendar({ year, month, ...filters });
   const annualQuery = useAnnualCalendar(filters);
@@ -297,6 +326,11 @@ export default function CalendarPage() {
                   onNext={() => navigateMonth(1)}
                   onToday={() => {
                     const next = new URLSearchParams(searchParams);
+                    const currentFinancialYear = findFinancialYearForDate(yearsQuery.data?.items, today);
+                    if (currentFinancialYear) {
+                      next.set("financial_year", String(currentFinancialYear.id));
+                    }
+                    next.set("view", "monthly");
                     next.set("year", String(today.getFullYear()));
                     next.set("month", String(today.getMonth() + 1));
                     setSearchParams(next);

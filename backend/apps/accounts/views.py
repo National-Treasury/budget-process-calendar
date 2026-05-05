@@ -14,7 +14,7 @@ from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from apps.common.api_response import ok
 from apps.common.pagination import StandardPagination
-from apps.common.permissions import IsProcessAdmin, IsSuperAdmin
+from apps.common.permissions import IsProcessAdmin, IsSuperAdmin, IsUserDirectoryReader
 
 from .models import User
 
@@ -40,14 +40,16 @@ class MeView(APIView):
 class UserListView(APIView):
     permission_classes = [IsProcessAdmin]
 
+    def get_permissions(self):
+        if self.request.method == "GET":
+            return [IsUserDirectoryReader()]
+        return super().get_permissions()
+
     def get(self, request):
         queryset = User.objects.filter(is_active=True).prefetch_related("assigned_process_types")
         q = (request.query_params.get("q") or "").strip()
         role = (request.query_params.get("role") or "").strip().upper()
         ordering = (request.query_params.get("ordering") or "email").strip()
-
-        if request.user.role == "PROCESS_ADMIN":
-            queryset = queryset.filter(assigned_process_owner=request.user.assigned_process_owner)
 
         if q:
             queryset = queryset.filter(
@@ -85,7 +87,6 @@ class UserListView(APIView):
     def post(self, request):
         data = request.data.copy()
         if request.user.role == "PROCESS_ADMIN":
-            data["assigned_process_owner"] = request.user.assigned_process_owner_id
             if data.get("role") not in ["EDITOR", "VIEWER"]:
                 data["role"] = "EDITOR"
 
@@ -117,12 +118,9 @@ class UserDetailView(APIView):
 
     def patch(self, request, pk: int):
         user = get_object_or_404(User, pk=pk, is_active=True)
-        if request.user.role == "PROCESS_ADMIN" and user.assigned_process_owner != request.user.assigned_process_owner:
-            raise PermissionDenied("You can only manage users in your own process group.")
 
         data = request.data.copy()
         if request.user.role == "PROCESS_ADMIN":
-            data.pop("assigned_process_owner", None)
             if data.get("role") and data.get("role") not in ["EDITOR", "VIEWER"]:
                 data["role"] = "EDITOR"
 
@@ -135,9 +133,6 @@ class UserDetailView(APIView):
         user = get_object_or_404(User, pk=pk, is_active=True)
         if user.id == request.user.id:
             raise ValidationError({"detail": "You cannot delete your own account."})
-
-        if request.user.role == "PROCESS_ADMIN" and user.assigned_process_owner != request.user.assigned_process_owner:
-            raise PermissionDenied("You can only delete users in your own process group.")
 
         user.is_active = False
         user.save(update_fields=["is_active", "updated_at"])

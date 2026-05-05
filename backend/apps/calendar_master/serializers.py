@@ -1,6 +1,5 @@
 from rest_framework import serializers
 
-from apps.accounts.models import User
 from .models import FinancialYear, Holiday, ProcessOwner, ProcessType
 
 
@@ -31,34 +30,19 @@ class ProcessTypeSerializer(serializers.ModelSerializer):
         fields = "__all__"
 
 
-class ResponsibleUserSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = User
-        fields = ["id", "email", "first_name", "last_name", "role"]
-
-
 class ProcessOwnerSerializer(serializers.ModelSerializer):
     process_type_names = serializers.SerializerMethodField()
-    responsible_users = serializers.PrimaryKeyRelatedField(
-        queryset=User.objects.filter(is_active=True),
-        many=True,
-        required=False,
-    )
-    responsible_users_details = ResponsibleUserSerializer(source="responsible_users", many=True, read_only=True)
 
     class Meta:
         model = ProcessOwner
         fields = [
             "id",
             "name",
-            "email",
             "cd",
             "division",
             "process_types",
             "process_type_names",
             "is_active",
-            "responsible_users",
-            "responsible_users_details",
             "created_at",
             "updated_at",
         ]

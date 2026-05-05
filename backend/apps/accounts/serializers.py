@@ -5,7 +5,6 @@ from .models import User
 
 
 class UserSerializer(serializers.ModelSerializer):
-    assigned_process_owner_name = serializers.CharField(source="assigned_process_owner.name", read_only=True)
     assigned_process_type_names = serializers.SerializerMethodField()
 
     class Meta:
@@ -16,8 +15,6 @@ class UserSerializer(serializers.ModelSerializer):
             "first_name",
             "last_name",
             "role",
-            "assigned_process_owner",
-            "assigned_process_owner_name",
             "assigned_process_types",
             "assigned_process_type_names",
             "created_at",
@@ -30,7 +27,7 @@ class UserSerializer(serializers.ModelSerializer):
 class UserCreateSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ["email", "first_name", "last_name", "role", "assigned_process_owner", "assigned_process_types"]
+        fields = ["email", "first_name", "last_name", "role", "assigned_process_types"]
         extra_kwargs = {"assigned_process_types": {"required": False}}
 
     def create(self, validated_data):
@@ -41,7 +38,6 @@ class UserCreateSerializer(serializers.ModelSerializer):
             first_name=validated_data.get("first_name", ""),
             last_name=validated_data.get("last_name", ""),
             role=validated_data.get("role", "VIEWER"),
-            assigned_process_owner=validated_data.get("assigned_process_owner"),
             is_active=True,
         )
         user.assigned_process_types.set(assigned_process_types)
@@ -51,7 +47,7 @@ class UserCreateSerializer(serializers.ModelSerializer):
 class UserUpdateSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ["email", "first_name", "last_name", "role", "assigned_process_owner", "assigned_process_types"]
+        fields = ["email", "first_name", "last_name", "role", "assigned_process_types"]
         extra_kwargs = {"assigned_process_types": {"required": False}}
 
 

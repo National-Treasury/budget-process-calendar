@@ -3,12 +3,10 @@ import type { ProcessOwner } from "../../types";
 
 export interface ProcessOwnerPayload {
   name: string;
-  email: string;
   cd: string;
   division: string;
   process_types: number[];
   is_active: boolean;
-  responsible_users: number[];
 }
 
 export async function listProcessOwners(params?: Record<string, string | number | undefined>) {

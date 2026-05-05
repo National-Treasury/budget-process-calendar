@@ -19,13 +19,26 @@ const schema = z.object({
 
 const PRESET_COLORS = [
   "#6366f1", // Indigo
+  "#4f46e5", // Deep indigo
   "#8b5cf6", // Violet
+  "#a855f7", // Purple
   "#ec4899", // Pink
   "#f43f5e", // Rose
+  "#ef4444", // Red
+  "#f97316", // Orange
   "#f59e0b", // Amber
+  "#eab308", // Yellow
+  "#84cc16", // Lime
   "#10b981", // Emerald
+  "#14b8a6", // Teal
+  "#06b6d4", // Cyan
   "#0ea5e9", // Sky
+  "#3b82f6", // Blue
+  "#0f766e", // Deep teal
+  "#15803d", // Green
+  "#92400e", // Brown
   "#64748b", // Slate
+  "#334155", // Deep slate
 ];
 
 export default function ProcessTypeForm({
