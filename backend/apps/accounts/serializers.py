@@ -25,16 +25,19 @@ class UserSerializer(serializers.ModelSerializer):
 
 
 class UserCreateSerializer(serializers.ModelSerializer):
+    password = serializers.CharField(write_only=True, required=False, allow_blank=False)
+
     class Meta:
         model = User
-        fields = ["email", "first_name", "last_name", "role", "assigned_process_types"]
+        fields = ["email", "first_name", "last_name", "role", "assigned_process_types", "password"]
         extra_kwargs = {"assigned_process_types": {"required": False}}
 
     def create(self, validated_data):
+        password = validated_data.pop("password", None)
         assigned_process_types = validated_data.pop("assigned_process_types", [])
         user = User.objects.create_user(
             email=validated_data["email"],
-            password=None,
+            password=password,
             first_name=validated_data.get("first_name", ""),
             last_name=validated_data.get("last_name", ""),
             role=validated_data.get("role", "VIEWER"),
