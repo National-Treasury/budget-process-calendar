@@ -50,7 +50,7 @@ export default function UsersPage() {
   const createUserMutation = useMutation({
     mutationFn: createUser,
     meta: {
-      successMessage: "User added and invite link sent.",
+      successMessage: "User added and temporary password emailed.",
       errorMessage: "Unable to add user.",
     },
     onSuccess: async () => {
@@ -200,7 +200,7 @@ export default function UsersPage() {
         modalDescription={
           editing
             ? "Update user details and role assignments."
-            : "A Windows login invitation link will be emailed to the user."
+            : "A temporary password will be emailed to the user."
         }
         onCloseModal={() => {
           createUserMutation.reset();

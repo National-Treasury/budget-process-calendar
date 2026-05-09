@@ -1,6 +1,7 @@
 from django.db import transaction
 
 from apps.audits.services import create_audit_log
+from apps.common.permissions import ensure_process_admin_can_access_process_type
 from apps.events.models import CalendarEvent
 from apps.events.services.event_change_service import EventChangeServiceInstance
 from apps.events.services.workflow_service import WorkflowService, WorkflowValidationError
@@ -11,6 +12,7 @@ from apps.integrations.services.outlook_service import OutlookServiceInstance
 def bulk_create_events(*, events_data: list[dict], actor):
     events = []
     for event_data in events_data:
+        ensure_process_admin_can_access_process_type(actor, getattr(event_data["process_type"], "id", None))
         WorkflowService.validate_financial_year_writable(event_data["financial_year"])
         events.append(
             CalendarEvent(
@@ -35,6 +37,7 @@ def bulk_update_events(*, event_ids: list[int], actor, **updates):
     events = list(CalendarEvent.objects.select_related("financial_year").filter(id__in=event_ids))
     updated_count = 0
     for event in events:
+        ensure_process_admin_can_access_process_type(actor, event.process_type_id)
         WorkflowService.validate_event_editable(event, actor)
         if "status" in updates:
             WorkflowService.apply_status_transition(event, updates["status"], actor)
@@ -57,8 +60,9 @@ def bulk_delete_events(*, event_ids: list[int], actor):
     deleted_count = 0
     for event in events:
         try:
+            ensure_process_admin_can_access_process_type(actor, event.process_type_id)
             WorkflowService.validate_event_editable(event, actor)
-        except WorkflowValidationError as error:
+        except (WorkflowValidationError, Exception) as error:
             rejected.append({"event_id": event.id, "reason": str(error)})
             continue
 

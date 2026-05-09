@@ -279,41 +279,41 @@ class EmailTemplateService:
         )
         return RenderedEmailTemplate(subject="Budget calendar alert", text="\n".join(text_lines), html=html)
 
-    def _render_user_invite(self, context: dict) -> RenderedEmailTemplate:
-        invite_link = str(context.get("invite_link", "")).strip()
-        invited_by = str(context.get("invited_by", "")).strip()
-        invitee_email = str(context.get("invitee_email", "")).strip()
+    def _render_default_password(self, context: dict) -> RenderedEmailTemplate:
+        login_url = str(context.get("login_url", "")).strip()
+        recipient_email = str(context.get("recipient_email", "")).strip()
+        default_password = str(context.get("default_password", "")).strip()
+        requested_by = str(context.get("requested_by", "")).strip()
 
-        subject = "You have been invited to Budget Process Calendar"
+        subject = "Your Budget Process Calendar password"
         text_lines = [
-            "You have been invited to Budget Process Calendar.",
+            "Your Budget Process Calendar account is ready.",
             "",
-            "Authentication: Windows network sign-in.",
-            "You must be connected to the organization network to continue.",
+            f"Email: {recipient_email}",
+            f"Temporary password: {default_password}",
+            "",
+            "You will be asked to create a new password after signing in.",
         ]
-        if invited_by:
-            text_lines.append(f"Invited by: {invited_by}")
-        if invitee_email:
-            text_lines.append(f"Account: {invitee_email}")
-        if invite_link:
-            text_lines.extend(["", f"Open invitation: {invite_link}"])
+        if requested_by:
+            text_lines.append(f"Requested by: {requested_by}")
+        if login_url:
+            text_lines.extend(["", f"Sign in: {login_url}"])
 
         body_rows = [
-            "<p style=\"margin:0 0 10px;\">You were added as a user in Budget Process Calendar.</p>",
-            "<p style=\"margin:0 0 10px;\">Authentication is handled through Windows network sign-in.</p>",
-            "<p style=\"margin:0 0 10px;\">Please connect to the organization network before opening the link.</p>",
+            "<p style=\"margin:0 0 10px;\">Your account is ready.</p>",
+            f"<p style=\"margin:0 0 6px;\"><strong>Email:</strong> {escape(recipient_email)}</p>",
+            f"<p style=\"margin:0 0 10px;\"><strong>Temporary password:</strong> {escape(default_password)}</p>",
+            "<p style=\"margin:0 0 10px;\">You will be asked to create a new password after signing in.</p>",
         ]
-        if invited_by:
-            body_rows.append(f"<p style=\"margin:0 0 6px;\"><strong>Invited by:</strong> {escape(invited_by)}</p>")
-        if invitee_email:
-            body_rows.append(f"<p style=\"margin:0 0 6px;\"><strong>Account:</strong> {escape(invitee_email)}</p>")
+        if requested_by:
+            body_rows.append(f"<p style=\"margin:0 0 6px;\"><strong>Requested by:</strong> {escape(requested_by)}</p>")
 
         html = self._base_html(
-            heading="You're invited to Budget Process Calendar",
-            intro="Use your Windows network account to access the platform.",
+            heading="Your Budget Process Calendar password",
+            intro="Use this temporary password to sign in.",
             body_html="".join(body_rows),
-            cta_url=invite_link or None,
-            cta_label="Open invitation",
+            cta_url=login_url or None,
+            cta_label="Sign in",
         )
         return RenderedEmailTemplate(subject=subject, text="\n".join(text_lines), html=html)
 
@@ -349,8 +349,8 @@ class EmailTemplateService:
             return self._render_event_change_alert(context)
         if template_type == "CRITICAL_REMINDER_ALERT":
             return self._render_critical_reminder_alert(context)
-        if template_type == "USER_INVITE":
-            return self._render_user_invite(context)
+        if template_type == "DEFAULT_PASSWORD":
+            return self._render_default_password(context)
         return self._render_generic_alert(context)
 
 

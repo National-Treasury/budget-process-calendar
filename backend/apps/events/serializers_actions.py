@@ -51,7 +51,26 @@ class EventSearchQuerySerializer(serializers.Serializer):
     is_unallocated = serializers.BooleanField(required=False, allow_null=True)
     summary_item = serializers.BooleanField(required=False, allow_null=True)
     ordering = serializers.ChoiceField(
-        choices=["start_date", "-start_date", "title", "-title", "created_at", "-created_at"],
+        choices=[
+            "start_date",
+            "-start_date",
+            "end_date",
+            "-end_date",
+            "title",
+            "-title",
+            "summary_item",
+            "-summary_item",
+            "process_type__name",
+            "-process_type__name",
+            "process_owner__name",
+            "-process_owner__name",
+            "reminder_days",
+            "-reminder_days",
+            "status",
+            "-status",
+            "created_at",
+            "-created_at",
+        ],
         required=False,
     )
 

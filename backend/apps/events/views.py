@@ -8,7 +8,15 @@ from django.db import IntegrityError
 
 from apps.audits.services import create_audit_log
 from apps.common.api_response import ok
-from apps.common.permissions import IsEditorOrAbove, IsSuperAdmin, IsViewerOrAbove, IsViewerOrReadOnly
+from apps.common.permissions import (
+    IsEditorOrAbove,
+    IsSuperAdmin,
+    IsViewerOrAbove,
+    IsViewerOrReadOnly,
+    ensure_process_admin_can_access_process_type,
+    get_assigned_process_type_ids,
+    is_process_admin_scoped,
+)
 from apps.events.filters import CalendarEventFilter
 from apps.events.models import CalendarEvent, RecurringEvent
 from apps.events.serializers import (
@@ -48,7 +56,15 @@ class CalendarEventViewSet(viewsets.ModelViewSet):
             return [IsViewerOrReadOnly()]
         return [IsEditorOrAbove()]
 
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if is_process_admin_scoped(self.request.user):
+            return queryset.filter(process_type_id__in=get_assigned_process_type_ids(self.request.user))
+        return queryset
+
     def perform_create(self, serializer):
+        process_type = serializer.validated_data.get("process_type")
+        ensure_process_admin_can_access_process_type(self.request.user, getattr(process_type, "id", None))
         try:
             WorkflowService.validate_financial_year_writable(serializer.validated_data["financial_year"])
         except WorkflowValidationError as error:
@@ -75,6 +91,9 @@ class CalendarEventViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         instance = serializer.instance
         previous_status = instance.status
+        ensure_process_admin_can_access_process_type(self.request.user, instance.process_type_id)
+        new_process_type = serializer.validated_data.get("process_type", instance.process_type)
+        ensure_process_admin_can_access_process_type(self.request.user, getattr(new_process_type, "id", None))
         new_financial_year = serializer.validated_data.get("financial_year", instance.financial_year)
         new_status = serializer.validated_data.get("status", instance.status)
         try:
@@ -108,6 +127,7 @@ class CalendarEventViewSet(viewsets.ModelViewSet):
             pass
 
     def perform_destroy(self, instance):
+        ensure_process_admin_can_access_process_type(self.request.user, instance.process_type_id)
         try:
             WorkflowService.validate_event_editable(instance, self.request.user)
         except WorkflowValidationError as error:
@@ -129,7 +149,7 @@ class CalendarEventViewSet(viewsets.ModelViewSet):
 
 
 class EventBulkCreateView(APIView):
-    permission_classes = [IsSuperAdmin]
+    permission_classes = [IsEditorOrAbove]
 
     def post(self, request):
         serializer = BulkCreateEventsSerializer(data=request.data)
@@ -142,7 +162,7 @@ class EventBulkCreateView(APIView):
 
 
 class EventBulkUpdateView(APIView):
-    permission_classes = [IsSuperAdmin]
+    permission_classes = [IsEditorOrAbove]
 
     def patch(self, request):
         serializer = BulkUpdateEventsSerializer(data=request.data)
@@ -162,7 +182,7 @@ class EventBulkUpdateView(APIView):
 
 
 class EventBulkDeleteView(APIView):
-    permission_classes = [IsSuperAdmin]
+    permission_classes = [IsEditorOrAbove]
 
     def delete(self, request):
         serializer = BulkDeleteEventsSerializer(data=request.data)
@@ -172,10 +192,11 @@ class EventBulkDeleteView(APIView):
 
 
 class EventDuplicateView(APIView):
-    permission_classes = [IsSuperAdmin]
+    permission_classes = [IsEditorOrAbove]
 
     def post(self, request, pk: int):
         event = get_object_or_404(CalendarEvent.objects.select_related("financial_year", "process_type", "process_owner"), pk=pk)
+        ensure_process_admin_can_access_process_type(request.user, event.process_type_id)
         try:
             duplicated = duplicate_event(event=event, actor=request.user)
         except WorkflowValidationError as error:
@@ -199,10 +220,16 @@ class EventDuplicateView(APIView):
 class RecurringEventListCreateView(ListCreateAPIView):
     queryset = RecurringEvent.objects.select_related("base_event").prefetch_related("generated_events")
 
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if is_process_admin_scoped(self.request.user):
+            return queryset.filter(base_event__process_type_id__in=get_assigned_process_type_ids(self.request.user))
+        return queryset
+
     def get_permissions(self):
         if self.request.method == "GET":
             return [IsViewerOrAbove()]
-        return [IsSuperAdmin()]
+        return [IsEditorOrAbove()]
 
     def get_serializer_class(self):
         if self.request.method == "POST":
@@ -216,6 +243,7 @@ class RecurringEventListCreateView(ListCreateAPIView):
     def create(self, request, *args, **kwargs):
         serializer = RecurringEventBaseSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        ensure_process_admin_can_access_process_type(request.user, serializer.validated_data["base_event"].process_type_id)
         try:
             recurring_event, generated_events = create_recurring_event(actor=request.user, **serializer.validated_data)
         except WorkflowValidationError as error:
@@ -229,7 +257,13 @@ class RecurringEventListCreateView(ListCreateAPIView):
 
 class RecurringEventDeleteView(DestroyAPIView):
     queryset = RecurringEvent.objects.select_related("base_event").prefetch_related("generated_events")
-    permission_classes = [IsSuperAdmin]
+    permission_classes = [IsEditorOrAbove]
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if is_process_admin_scoped(self.request.user):
+            return queryset.filter(base_event__process_type_id__in=get_assigned_process_type_ids(self.request.user))
+        return queryset
 
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()

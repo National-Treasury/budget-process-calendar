@@ -10,7 +10,14 @@ from rest_framework.decorators import api_view, permission_classes
 from apps.audits.services import create_audit_log
 from apps.common.api_response import fail, ok
 from apps.common.pagination import StandardPagination
-from apps.common.permissions import IsSuperAdmin, IsViewerOrAbove
+from apps.common.permissions import (
+    IsEditorOrAbove,
+    IsSuperAdmin,
+    IsViewerOrAbove,
+    ensure_process_admin_can_access_process_type,
+    get_assigned_process_type_ids,
+    is_process_admin_scoped,
+)
 from apps.events.models import CalendarEvent, EventHistory
 from apps.events.serializers import CalendarEventSerializer, EventHistorySerializer
 from apps.events.serializers_actions import (
@@ -35,6 +42,8 @@ def event_search(request):
         queryset = EventSearchServiceInstance.search_events(serializer.validated_data)
     except SearchValidationError as error:
         return fail("EVENT_SEARCH_FAILED", str(error), status=status.HTTP_400_BAD_REQUEST)
+    if is_process_admin_scoped(request.user):
+        queryset = queryset.filter(process_type_id__in=get_assigned_process_type_ids(request.user))
 
     paginator = StandardPagination()
     page = paginator.paginate_queryset(queryset, request)
@@ -74,7 +83,7 @@ def saved_view_delete(request, pk: int):
 
 
 @api_view(["PATCH"])
-@permission_classes([IsSuperAdmin])
+@permission_classes([IsEditorOrAbove])
 def move_event(request, pk: int):
     serializer = EventMoveRequestSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
@@ -93,6 +102,7 @@ def move_event(request, pk: int):
         ),
         pk=pk,
     )
+    ensure_process_admin_can_access_process_type(request.user, event.process_type_id)
 
     try:
         WorkflowService.validate_event_editable(event, request.user)
@@ -143,7 +153,7 @@ def move_event(request, pk: int):
 
 
 @api_view(["PATCH"])
-@permission_classes([IsSuperAdmin])
+@permission_classes([IsEditorOrAbove])
 def inline_edit_event(request, pk: int):
     event = get_object_or_404(
         CalendarEvent.objects.select_related(
@@ -159,6 +169,7 @@ def inline_edit_event(request, pk: int):
         ),
         pk=pk,
     )
+    ensure_process_admin_can_access_process_type(request.user, event.process_type_id)
     serializer = EventInlineUpdateSerializer(instance=event, data=request.data, partial=True)
     serializer.is_valid(raise_exception=True)
 
@@ -166,6 +177,9 @@ def inline_edit_event(request, pk: int):
 
     try:
         WorkflowService.validate_event_editable(event, request.user)
+        next_process_type = serializer.validated_data.get("process_type")
+        if next_process_type:
+            ensure_process_admin_can_access_process_type(request.user, next_process_type)
         next_status = serializer.validated_data.get("status")
         if next_status:
             WorkflowService.validate_status_transition(event, next_status, request.user)

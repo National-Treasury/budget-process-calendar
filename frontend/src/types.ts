@@ -10,6 +10,7 @@ export interface AuthUser {
   role: Role;
   assigned_process_types: number[];
   assigned_process_type_names: string[];
+  must_change_password: boolean;
   created_at: string;
 }
 

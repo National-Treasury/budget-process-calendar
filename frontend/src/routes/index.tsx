@@ -1,7 +1,10 @@
 import { Navigate, createBrowserRouter } from "react-router-dom";
 import ProtectedRoute from "./ProtectedRoute";
+import PasswordChangeGate from "./PasswordChangeGate";
 import SuperAdminRoute from "./SuperAdminRoute";
 import LoginPage from "../pages/auth/LoginPage";
+import ChangePasswordPage from "../pages/auth/ChangePasswordPage";
+import ForgotPasswordPage from "../pages/auth/ForgotPasswordPage";
 import DashboardPage from "../pages/dashboard/DashboardPage";
 import EventsPage from "../pages/events/EventsPage";
 import UnallocatedEventsPage from "../pages/events/UnallocatedEventsPage";
@@ -25,12 +28,24 @@ export const router = createBrowserRouter([
     element: <LoginPage />,
   },
   {
+    path: "/forgot-password",
+    element: <ForgotPasswordPage />,
+  },
+  {
     path: "/",
-    element: <DashboardPage />,
+    element: (
+      <PasswordChangeGate>
+        <DashboardPage />
+      </PasswordChangeGate>
+    ),
   },
   {
     path: "/calendar",
-    element: <CalendarPage />,
+    element: (
+      <PasswordChangeGate>
+        <CalendarPage />
+      </PasswordChangeGate>
+    ),
   },
   {
     path: "/calendar/monthly",
@@ -42,12 +57,17 @@ export const router = createBrowserRouter([
   },
   {
     path: "/settings/integrations",
-    element: <IntegrationsPage />,
+    element: (
+      <PasswordChangeGate>
+        <IntegrationsPage />
+      </PasswordChangeGate>
+    ),
   },
   {
     element: <ProtectedRoute />,
     children: [
       { path: "/dashboard", element: <Navigate to="/" replace /> },
+      { path: "/change-password", element: <ChangePasswordPage /> },
       {
         path: "/financial-years",
         element: (

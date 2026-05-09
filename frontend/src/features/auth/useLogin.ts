@@ -1,6 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import axios, { AxiosError } from "axios";
-import { saveAuthSession } from "../../lib/auth";
+import api from "../../lib/api";
+import { saveAuthSession, setStoredUser } from "../../lib/auth";
 import type { AuthUser } from "../../types";
 
 interface LoginPayload {
@@ -9,12 +10,6 @@ interface LoginPayload {
 }
 
 interface LoginResponse {
-  access: string;
-  refresh: string;
-  user: AuthUser;
-}
-
-interface WindowsLoginResponse {
   access: string;
   refresh: string;
   user: AuthUser;
@@ -38,19 +33,33 @@ export function useLogin() {
   });
 }
 
-export function useWindowsLogin() {
+export function useForgotPassword() {
   return useMutation({
-    mutationFn: async () => {
-      const response = await axios.post<WindowsLoginResponse>(
-        `${import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000"}/api/v1/auth/windows-login`,
-        {},
+    mutationFn: async (payload: { email: string }) => {
+      const response = await axios.post<{ ok: boolean; data: { sent: boolean } }>(
+        `${import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000"}/api/v1/auth/forgot-password`,
+        payload,
       );
-      saveAuthSession(response.data);
       return response.data;
     },
     meta: {
-      successMessage: "Signed in with Windows successfully.",
-      errorMessage: "Windows sign-in failed. Ensure you are connected to the organization network.",
+      successMessage: "Password reset email sent.",
+      errorMessage: "Unable to send password reset email.",
+    },
+    retry: false,
+  });
+}
+
+export function useChangePassword() {
+  return useMutation({
+    mutationFn: async (payload: { current_password?: string; new_password: string }) => {
+      const response = await api.post<{ ok: boolean; data: AuthUser }>("/api/v1/auth/change-password", payload);
+      setStoredUser(response.data.data);
+      return response.data.data;
+    },
+    meta: {
+      successMessage: "Password changed successfully.",
+      errorMessage: "Unable to change password.",
     },
     retry: false,
   });

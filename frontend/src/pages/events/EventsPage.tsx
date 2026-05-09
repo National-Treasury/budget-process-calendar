@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import BulkActionToolbar from "../../components/bulk/BulkActionToolbar";
 import CrudPage from "../../components/crud/CrudPage";
@@ -33,6 +34,9 @@ import { createRecurringEvent, deleteRecurringEvent, listRecurringEvents } from 
 import { getStoredUser } from "../../lib/auth";
 import { formatDate, getErrorMessage, hasRole } from "../../lib/utils";
 import type { CalendarEvent, RecurringEvent } from "../../types";
+import type { EventSearchParams } from "../../features/events/api";
+
+type EventOrdering = NonNullable<EventSearchParams["ordering"]>;
 
 function getEventRestrictionReason(event: CalendarEvent, canOverrideWorkflow: boolean) {
   if (event.financial_year_archived) {
@@ -50,8 +54,8 @@ function getEventRestrictionReason(event: CalendarEvent, canOverrideWorkflow: bo
 export default function EventsPage() {
   const queryClient = useQueryClient();
   const user = getStoredUser();
-  const canEditEvents = hasRole(user?.role, ["SUPER_ADMIN"]);
-  const canDelete = hasRole(user?.role, ["SUPER_ADMIN"]);
+  const canEditEvents = hasRole(user?.role, ["SUPER_ADMIN", "PROCESS_ADMIN"]);
+  const canDelete = hasRole(user?.role, ["SUPER_ADMIN", "PROCESS_ADMIN"]);
   const canOverrideWorkflow = hasRole(user?.role, ["SUPER_ADMIN"]);
   const [open, setOpen] = useState(false);
   const [recurringOpen, setRecurringOpen] = useState(false);
@@ -64,6 +68,7 @@ export default function EventsPage() {
   const [processOwnerFilter, setProcessOwnerFilter] = useState("");
   const [startDateAfterFilter, setStartDateAfterFilter] = useState("");
   const [startDateBeforeFilter, setStartDateBeforeFilter] = useState("");
+  const [ordering, setOrdering] = useState<EventOrdering>("start_date");
   const [page, setPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [bulkStatus, setBulkStatus] = useState("");
@@ -72,7 +77,7 @@ export default function EventsPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [deferredSearch, statusFilter, financialYearFilter, processTypeFilter, processOwnerFilter, startDateAfterFilter, startDateBeforeFilter]);
+  }, [deferredSearch, statusFilter, financialYearFilter, processTypeFilter, processOwnerFilter, startDateAfterFilter, startDateBeforeFilter, ordering]);
 
   const reportFilters = useMemo(
     () => ({
@@ -83,6 +88,7 @@ export default function EventsPage() {
       process_owner: processOwnerFilter || undefined,
       start_date_after: startDateAfterFilter || undefined,
       start_date_before: startDateBeforeFilter || undefined,
+      ordering,
     }),
     [
       deferredSearch,
@@ -92,8 +98,32 @@ export default function EventsPage() {
       startDateAfterFilter,
       startDateBeforeFilter,
       statusFilter,
+      ordering,
     ],
   );
+
+  function toggleOrdering(field: EventOrdering) {
+    setOrdering((current) => (current === field ? (`-${field}` as EventOrdering) : field));
+  }
+
+  function sortableHeader(label: string, field: EventOrdering) {
+    const descendingField = `-${field}` as EventOrdering;
+    const isActive = ordering === field || ordering === descendingField;
+    const direction = ordering === descendingField ? "desc" : "asc";
+    const SortIcon = !isActive ? ChevronsUpDown : direction === "asc" ? ArrowUp : ArrowDown;
+
+    return (
+      <button
+        type="button"
+        className="inline-flex items-center gap-2 text-left text-xs font-semibold uppercase tracking-[0.2em] text-slate-500 transition hover:text-orange-700"
+        onClick={() => toggleOrdering(field)}
+        aria-label={`Sort by ${label} ${isActive && direction === "asc" ? "descending" : "ascending"}`}
+      >
+        <span>{label}</span>
+        <SortIcon aria-hidden="true" className={`h-3.5 w-3.5 ${isActive ? "text-orange-700" : "text-slate-400"}`} />
+      </button>
+    );
+  }
 
   const eventsQuery = useQuery({
     queryKey: [
@@ -106,6 +136,7 @@ export default function EventsPage() {
       startDateAfterFilter,
       startDateBeforeFilter,
       "allocated",
+      ordering,
       page,
     ],
     queryFn: () =>
@@ -118,6 +149,7 @@ export default function EventsPage() {
         start_date_after: startDateAfterFilter || undefined,
         start_date_before: startDateBeforeFilter || undefined,
         is_unallocated: false,
+        ordering,
         page,
         page_size: 10,
       }),
@@ -354,7 +386,7 @@ export default function EventsPage() {
         ]
         : []),
       {
-        header: "Process",
+        header: sortableHeader("Process", "title"),
         render: (row: CalendarEvent) => {
           const restrictionReason = getEventRestrictionReason(row, canOverrideWorkflow);
           const canOpenFromTitle = canEditEvents && !restrictionReason;
@@ -381,11 +413,11 @@ export default function EventsPage() {
         },
       },
       {
-        header: "Summary Item",
+        header: sortableHeader("Summary Item", "summary_item"),
         render: (row: CalendarEvent) => (row.summary_item ? <Badge tone="warning">Yes</Badge> : <span className="text-slate-400">No</span>),
       },
       {
-        header: "Dates",
+        header: sortableHeader("Dates", "start_date"),
         render: (row: CalendarEvent) => {
           if (row.is_unallocated) {
             return row.unallocated_window ? `Unallocated: ${row.unallocated_window}` : "Unallocated";
@@ -397,8 +429,8 @@ export default function EventsPage() {
           return `${start} to ${formatDate(row.end_date)}`;
         },
       },
-      { header: "Process Type", render: (row: CalendarEvent) => row.process_type_name },
-      { header: "Owner", render: (row: CalendarEvent) => row.process_owner_name },
+      { header: sortableHeader("Process Type", "process_type__name"), render: (row: CalendarEvent) => row.process_type_name },
+      { header: sortableHeader("Owner", "process_owner__name"), render: (row: CalendarEvent) => row.process_owner_name },
       {
         header: "Recurrence",
         render: (row: CalendarEvent) =>
@@ -413,11 +445,11 @@ export default function EventsPage() {
           ),
       },
       {
-        header: "Reminders",
+        header: sortableHeader("Reminders", "reminder_days"),
         render: (row: CalendarEvent) => `${row.reminder_days} day(s)`,
       },
       {
-        header: "Status",
+        header: sortableHeader("Status", "status"),
         render: (row: CalendarEvent) => (
           <Badge
             tone={
@@ -522,6 +554,7 @@ export default function EventsPage() {
       duplicateMutation,
       events,
       mutation,
+      ordering,
       recurringRulesByBaseEvent,
       selectedIds,
     ],

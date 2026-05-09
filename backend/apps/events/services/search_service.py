@@ -10,7 +10,26 @@ class SearchValidationError(ValueError):
 
 
 class EventSearchService:
-    ORDERING_FIELDS = {"start_date", "-start_date", "title", "-title", "created_at", "-created_at"}
+    ORDERING_FIELDS = {
+        "start_date",
+        "-start_date",
+        "end_date",
+        "-end_date",
+        "title",
+        "-title",
+        "summary_item",
+        "-summary_item",
+        "process_type__name",
+        "-process_type__name",
+        "process_owner__name",
+        "-process_owner__name",
+        "reminder_days",
+        "-reminder_days",
+        "status",
+        "-status",
+        "created_at",
+        "-created_at",
+    }
     VALID_STATUSES = {choice[0] for choice in CalendarEvent.STATUS_CHOICES}
 
     @classmethod

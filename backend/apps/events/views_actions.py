@@ -2,7 +2,7 @@ from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 
 from apps.common.api_response import fail, ok
-from apps.common.permissions import IsCalendarAdmin, IsSuperAdmin
+from apps.common.permissions import IsCalendarAdmin, IsEditorOrAbove
 from apps.events.serializers_actions import (
     BulkShiftDatesRequestSerializer,
     BulkUpdateFieldsRequestSerializer,
@@ -65,7 +65,7 @@ def duplication_execute(request, target_year_id):
 
 
 @api_view(["POST"])
-@permission_classes([IsSuperAdmin])
+@permission_classes([IsEditorOrAbove])
 def bulk_shift_dates(request):
     serializer = BulkShiftDatesRequestSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
@@ -78,7 +78,7 @@ def bulk_shift_dates(request):
 
 
 @api_view(["PATCH"])
-@permission_classes([IsSuperAdmin])
+@permission_classes([IsEditorOrAbove])
 def bulk_update_fields(request):
     serializer = BulkUpdateFieldsRequestSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)

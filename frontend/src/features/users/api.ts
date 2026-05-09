@@ -13,8 +13,7 @@ export type UserUpdatePayload = Partial<UserCreatePayload>;
 
 export interface UserInviteResponse {
   user: AuthUser;
-  invite_sent: boolean;
-  invite_link: string;
+  password_email_sent: boolean;
 }
 
 export interface ListUsersParams {

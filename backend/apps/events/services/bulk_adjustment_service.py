@@ -3,6 +3,7 @@ from datetime import timedelta
 from django.db import transaction
 
 from apps.audits.services import create_audit_log
+from apps.common.permissions import ensure_process_admin_can_access_process_type
 from apps.events.models import CalendarEvent
 from apps.events.services.workflow_service import WorkflowService, WorkflowValidationError
 
@@ -17,8 +18,12 @@ class BulkAdjustmentService:
 
         for event in events:
             try:
+                ensure_process_admin_can_access_process_type(actor, event.process_type_id)
                 WorkflowService.validate_event_editable(event, actor)
             except WorkflowValidationError as error:
+                rejected.append({"event_id": event.id, "reason": str(error)})
+                continue
+            except Exception as error:  # noqa: BLE001
                 rejected.append({"event_id": event.id, "reason": str(error)})
                 continue
             if not event.start_date:
@@ -63,10 +68,16 @@ class BulkAdjustmentService:
 
         for event in events:
             try:
+                ensure_process_admin_can_access_process_type(actor, event.process_type_id)
+                if "process_type" in normalized_updates:
+                    ensure_process_admin_can_access_process_type(actor, normalized_updates["process_type"])
                 WorkflowService.validate_event_editable(event, actor)
                 if "status" in normalized_updates:
                     WorkflowService.apply_status_transition(event, normalized_updates["status"], actor)
             except WorkflowValidationError as error:
+                rejected.append({"event_id": event.id, "reason": str(error)})
+                continue
+            except Exception as error:  # noqa: BLE001
                 rejected.append({"event_id": event.id, "reason": str(error)})
                 continue
 

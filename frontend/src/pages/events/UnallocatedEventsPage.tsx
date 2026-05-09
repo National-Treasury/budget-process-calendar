@@ -21,8 +21,8 @@ import type { CalendarEvent } from "../../types";
 export default function UnallocatedEventsPage() {
   const queryClient = useQueryClient();
   const user = getStoredUser();
-  const canEditEvents = hasRole(user?.role, ["SUPER_ADMIN"]);
-  const canDelete = hasRole(user?.role, ["SUPER_ADMIN"]);
+  const canEditEvents = hasRole(user?.role, ["SUPER_ADMIN", "PROCESS_ADMIN"]);
+  const canDelete = hasRole(user?.role, ["SUPER_ADMIN", "PROCESS_ADMIN"]);
 
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<CalendarEvent | null>(null);

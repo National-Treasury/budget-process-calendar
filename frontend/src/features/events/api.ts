@@ -28,7 +28,25 @@ export interface EventSearchParams {
   all_day?: boolean;
   is_unallocated?: boolean;
   summary_item?: boolean;
-  ordering?: "start_date" | "-start_date" | "title" | "-title" | "created_at" | "-created_at";
+  ordering?:
+    | "start_date"
+    | "-start_date"
+    | "end_date"
+    | "-end_date"
+    | "title"
+    | "-title"
+    | "summary_item"
+    | "-summary_item"
+    | "process_type__name"
+    | "-process_type__name"
+    | "process_owner__name"
+    | "-process_owner__name"
+    | "reminder_days"
+    | "-reminder_days"
+    | "status"
+    | "-status"
+    | "created_at"
+    | "-created_at";
   page?: number;
   page_size?: string | number;
 }

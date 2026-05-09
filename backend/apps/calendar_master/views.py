@@ -3,7 +3,7 @@ from rest_framework.exceptions import ValidationError
 from django.db.models import ProtectedError
 
 from apps.audits.services import create_audit_log
-from apps.common.permissions import IsCalendarAdmin, IsViewerOrReadOnly
+from apps.common.permissions import IsCalendarAdmin, IsViewerOrReadOnly, get_assigned_process_type_ids, is_process_admin_scoped
 from apps.calendar_master.services.holiday_service import calculate_observed_date
 
 from .models import FinancialYear, Holiday, ProcessOwner, ProcessType
@@ -53,6 +53,12 @@ class ProcessTypeViewSet(AdminWriteMixin, viewsets.ModelViewSet):
     queryset = ProcessType.objects.all()
     serializer_class = ProcessTypeSerializer
 
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if is_process_admin_scoped(self.request.user):
+            return queryset.filter(id__in=get_assigned_process_type_ids(self.request.user))
+        return queryset
+
     def perform_destroy(self, instance):
         linked_events = instance.events.count()
         if linked_events > 0:
@@ -73,6 +79,12 @@ class ProcessTypeViewSet(AdminWriteMixin, viewsets.ModelViewSet):
 class ProcessOwnerViewSet(AdminWriteMixin, viewsets.ModelViewSet):
     queryset = ProcessOwner.objects.prefetch_related("process_types").all()
     serializer_class = ProcessOwnerSerializer
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if is_process_admin_scoped(self.request.user):
+            return queryset.filter(process_types__in=get_assigned_process_type_ids(self.request.user)).distinct()
+        return queryset
 
 
 class HolidayViewSet(AdminWriteMixin, viewsets.ModelViewSet):

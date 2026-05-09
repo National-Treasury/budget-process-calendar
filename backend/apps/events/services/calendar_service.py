@@ -30,6 +30,7 @@ def get_calendar_event_queryset(
     *,
     financial_year_id: int | None = None,
     process_type_id: int | None = None,
+    process_type_ids: set[int] | None = None,
     process_owner_id: int | None = None,
     status: str | None = None,
 ) -> QuerySet[CalendarEvent]:
@@ -47,6 +48,8 @@ def get_calendar_event_queryset(
         queryset = queryset.filter(financial_year_id=financial_year_id)
     if process_type_id:
         queryset = queryset.filter(process_type_id=process_type_id)
+    if process_type_ids is not None:
+        queryset = queryset.filter(process_type_id__in=process_type_ids)
     if process_owner_id:
         queryset = queryset.filter(process_owner_id=process_owner_id)
     if status:
@@ -67,6 +70,7 @@ def build_day_buckets(
     *,
     financial_year_id: int | None = None,
     process_type_id: int | None = None,
+    process_type_ids: set[int] | None = None,
     process_owner_id: int | None = None,
     status: str | None = None,
 ) -> list[DayBucket]:
@@ -75,6 +79,7 @@ def build_day_buckets(
         end_date,
         financial_year_id=financial_year_id,
         process_type_id=process_type_id,
+        process_type_ids=process_type_ids,
         process_owner_id=process_owner_id,
         status=status,
     )
@@ -121,6 +126,7 @@ def get_monthly_calendar(
     month: int,
     financial_year_id: int | None = None,
     process_type_id: int | None = None,
+    process_type_ids: set[int] | None = None,
     process_owner_id: int | None = None,
     status: str | None = None,
 ) -> dict:
@@ -130,6 +136,7 @@ def get_monthly_calendar(
         end_date,
         financial_year_id=financial_year_id,
         process_type_id=process_type_id,
+        process_type_ids=process_type_ids,
         process_owner_id=process_owner_id,
         status=status,
     )
@@ -140,6 +147,7 @@ def get_annual_calendar(
     *,
     financial_year_id: int,
     process_type_id: int | None = None,
+    process_type_ids: set[int] | None = None,
     process_owner_id: int | None = None,
     status: str | None = None,
 ) -> dict:
@@ -159,6 +167,7 @@ def get_annual_calendar(
                     bounded_end,
                     financial_year_id=financial_year_id,
                     process_type_id=process_type_id,
+                    process_type_ids=process_type_ids,
                     process_owner_id=process_owner_id,
                     status=status,
                 ),

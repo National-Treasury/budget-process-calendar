@@ -17,10 +17,10 @@ const sections: HelpSection[] = [
     title: "Sign In",
     path: "/login",
     screenshot: "login.png",
-    purpose: "Access the workspace using your platform credentials or Windows sign-in where enabled.",
+    purpose: "Access the workspace using your platform credentials.",
     steps: [
       "Enter your email and password, then click Continue to workspace.",
-      "If you received a Windows mode invite, use the Continue with Windows button.",
+      "Use Forgot password if you need a temporary password emailed to you.",
       "After successful authentication, you are redirected to the dashboard.",
     ],
   },
@@ -125,11 +125,11 @@ const sections: HelpSection[] = [
     title: "Users",
     path: "/users",
     screenshot: "users.png",
-    purpose: "Administer platform users, roles, invite flow, and account discoverability.",
+    purpose: "Administer platform users, roles, and account discoverability.",
     steps: [
       "Create users and assign role access levels.",
       "Use search, sorting, and pagination to manage larger user lists.",
-      "Support onboarding through invitation links and network authentication patterns.",
+      "New users receive a temporary password by email and must change it after signing in.",
     ],
   },
   {

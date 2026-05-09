@@ -1,4 +1,6 @@
+from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
+from rest_framework.validators import UniqueValidator
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
 from .models import User
@@ -17,6 +19,7 @@ class UserSerializer(serializers.ModelSerializer):
             "role",
             "assigned_process_types",
             "assigned_process_type_names",
+            "must_change_password",
             "created_at",
         ]
 
@@ -25,12 +28,19 @@ class UserSerializer(serializers.ModelSerializer):
 
 
 class UserCreateSerializer(serializers.ModelSerializer):
+    email = serializers.EmailField(validators=[])
     password = serializers.CharField(write_only=True, required=False, allow_blank=False)
 
     class Meta:
         model = User
         fields = ["email", "first_name", "last_name", "role", "assigned_process_types", "password"]
         extra_kwargs = {"assigned_process_types": {"required": False}}
+
+    def validate_email(self, value):
+        email = User.objects.normalize_email(value.strip())
+        if User.objects.filter(email__iexact=email, is_active=True).exists():
+            raise serializers.ValidationError("A user with this email already exists.")
+        return email
 
     def create(self, validated_data):
         password = validated_data.pop("password", None)
@@ -48,6 +58,15 @@ class UserCreateSerializer(serializers.ModelSerializer):
 
 
 class UserUpdateSerializer(serializers.ModelSerializer):
+    email = serializers.EmailField(
+        validators=[
+            UniqueValidator(
+                queryset=User.objects.filter(is_active=True),
+                message="A user with this email already exists.",
+            )
+        ]
+    )
+
     class Meta:
         model = User
         fields = ["email", "first_name", "last_name", "role", "assigned_process_types"]
@@ -61,3 +80,16 @@ class LoginSerializer(TokenObtainPairSerializer):
         data = super().validate(attrs)
         data["user"] = UserSerializer(self.user).data
         return data
+
+
+class ForgotPasswordSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+
+
+class ChangePasswordSerializer(serializers.Serializer):
+    current_password = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    new_password = serializers.CharField(write_only=True)
+
+    def validate_new_password(self, value):
+        validate_password(value, self.context["request"].user)
+        return value
