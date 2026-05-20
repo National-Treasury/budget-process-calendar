@@ -46,7 +46,7 @@ export default function InlineEditField({
           {!disabled ? (
             <button
               type="button"
-              className="rounded-xl border border-slate-200 px-2 py-1 text-[11px] font-medium text-slate-600 transition hover:border-orange-300 hover:text-orange-700"
+              className="rounded-xl border border-slate-200 px-2 py-1 text-[11px] font-medium text-slate-600 transition hover:border-treasury-300 hover:text-treasury-700"
               onClick={() => setIsEditing(true)}
             >
               Edit
@@ -57,7 +57,7 @@ export default function InlineEditField({
         <div className="space-y-2">
           {options ? (
             <select
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-orange-500 focus:ring-2 focus:ring-orange-200"
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-treasury-500 focus:ring-2 focus:ring-treasury-200"
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               disabled={isSaving}
@@ -71,7 +71,7 @@ export default function InlineEditField({
           ) : (
             <input
               type={type}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-orange-500 focus:ring-2 focus:ring-orange-200"
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-treasury-500 focus:ring-2 focus:ring-treasury-200"
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               disabled={isSaving}

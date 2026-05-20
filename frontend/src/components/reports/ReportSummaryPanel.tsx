@@ -22,7 +22,7 @@ export default function ReportSummaryPanel({ filters }: ReportSummaryPanelProps)
     <PageCard>
       <div className="space-y-4">
         <div>
-          <p className="text-xs uppercase tracking-[0.24em] text-orange-600">Reporting summary</p>
+          <p className="text-xs uppercase tracking-[0.24em] text-treasury-700">Reporting summary</p>
           <h3 className="mt-2 text-xl font-semibold text-slate-950">Operational status snapshot</h3>
         </div>
         {summaryQuery.isLoading ? <p className="text-sm text-slate-500">Loading summary...</p> : null}

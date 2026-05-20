@@ -27,7 +27,7 @@ export function useLogin() {
     },
     meta: {
       successMessage: "Signed in successfully.",
-      errorMessage: "Unable to sign in with those credentials.",
+      errorMessage: "The email or password you entered is incorrect.",
     },
     retry: false,
   });
@@ -67,8 +67,11 @@ export function useChangePassword() {
 
 export function getLoginErrorMessage(error: unknown) {
   if (error instanceof AxiosError) {
-    return error.response?.data?.detail ?? "Unable to sign in with those credentials.";
+    if (error.response?.status === 401) {
+      return "The email or password you entered is incorrect.";
+    }
+    return "Unable to sign in. Please try again.";
   }
 
-  return "Unable to sign in with those credentials.";
+  return "Unable to sign in. Please try again.";
 }

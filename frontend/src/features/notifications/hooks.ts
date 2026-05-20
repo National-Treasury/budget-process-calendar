@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { listNotifications, markAllNotificationsRead, markNotificationRead } from "./api";
+import { deleteNotification, listNotifications, markAllNotificationsRead, markNotificationRead } from "./api";
 
 export function useNotifications(params?: { page?: number; page_size?: number }) {
   return useQuery({
@@ -28,3 +28,12 @@ export function useMarkAllNotificationsRead() {
   });
 }
 
+export function useDeleteNotification() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => deleteNotification(id),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["notifications"] });
+    },
+  });
+}

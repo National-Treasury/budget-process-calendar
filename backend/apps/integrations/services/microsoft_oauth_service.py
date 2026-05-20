@@ -17,6 +17,7 @@ class MicrosoftOAuthError(ValueError):
 class MicrosoftOAuthService:
     DEFAULT_TOKEN_URL = "https://login.microsoftonline.com/common/oauth2/v2.0/token"
     DEFAULT_SCOPE = "offline_access User.Read Calendars.ReadWrite"
+    MOCK_TOKEN_EXPIRES_IN_SECONDS = 60 * 60 * 24 * 30
 
     @staticmethod
     def _http_post_form(url: str, form_data: dict[str, str]) -> dict:
@@ -40,7 +41,7 @@ class MicrosoftOAuthService:
         return {
             "access_token": f"mock_access_{code}_{int(timezone.now().timestamp())}",
             "refresh_token": f"mock_refresh_{code}_{int(timezone.now().timestamp())}",
-            "expires_in": 3600,
+            "expires_in": cls.MOCK_TOKEN_EXPIRES_IN_SECONDS,
             "account_email": f"{code}@outlook.local",
         }
 
@@ -92,7 +93,7 @@ class MicrosoftOAuthService:
             return {
                 "access_token": f"mock_access_refreshed_{now_stamp}",
                 "refresh_token": refresh_token,
-                "expires_in": 3600,
+                "expires_in": cls.MOCK_TOKEN_EXPIRES_IN_SECONDS,
             }
 
         form_data = {

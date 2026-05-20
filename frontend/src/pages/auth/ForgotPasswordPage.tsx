@@ -57,7 +57,7 @@ export default function ForgotPasswordPage() {
               {mutation.isPending ? "Sending..." : "Send temporary password"}
             </Button>
 
-            <Link className="block text-center text-sm font-medium text-orange-700 hover:text-orange-800" to="/login">
+            <Link className="block text-center text-sm font-medium text-treasury-700 hover:text-treasury-800" to="/login">
               Back to sign in
             </Link>
           </form>

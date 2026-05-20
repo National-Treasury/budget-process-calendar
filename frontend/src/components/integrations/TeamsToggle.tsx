@@ -22,7 +22,7 @@ export default function TeamsToggle({ settings }: TeamsToggleProps) {
 
   return (
     <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-      <p className="text-xs uppercase tracking-[0.22em] text-orange-600">Teams notifications</p>
+      <p className="text-xs uppercase tracking-[0.22em] text-treasury-700">Teams notifications</p>
       <h3 className="mt-2 text-xl font-semibold text-slate-950">Webhook delivery controls</h3>
       <p className="mt-3 text-sm text-slate-600">
         Enable delivery for event-created notices, overdue reminders, and approval status updates.

@@ -24,10 +24,11 @@ export default function ICSLinkBox({ settings }: ICSLinkBoxProps) {
 
   return (
     <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-      <p className="text-xs uppercase tracking-[0.22em] text-orange-600">ICS feed</p>
+      <p className="text-xs uppercase tracking-[0.22em] text-treasury-700">ICS feed</p>
       <h3 className="mt-2 text-xl font-semibold text-slate-950">Read-only calendar subscription</h3>
       <p className="mt-3 text-sm text-slate-600">
-        Subscribe in Outlook or any calendar client using this secure tokenized URL.
+        Subscribe in Outlook or any calendar client. This feed shows scheduled processes for your assigned process types.
+        Super administrators and calendar administrators receive the full scheduled calendar.
       </p>
 
       <Input className="mt-4" label="ICS URL" value={settings.ics_url} readOnly />

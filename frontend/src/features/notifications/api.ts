@@ -1,8 +1,12 @@
 import api, { type ApiEnvelope, type PaginatedResponse } from "../../lib/api";
 import type { InAppNotificationItem } from "../../types";
 
+export interface NotificationListResponse extends PaginatedResponse<InAppNotificationItem> {
+  unread_count?: number;
+}
+
 export async function listNotifications(params?: { page?: number; page_size?: number }) {
-  const response = await api.get<ApiEnvelope<PaginatedResponse<InAppNotificationItem>>>("/api/v1/notifications", { params });
+  const response = await api.get<ApiEnvelope<NotificationListResponse>>("/api/v1/notifications", { params });
   return response.data.data;
 }
 
@@ -16,3 +20,7 @@ export async function markAllNotificationsRead() {
   return response.data.data;
 }
 
+export async function deleteNotification(id: number) {
+  const response = await api.delete<ApiEnvelope<{ deleted: boolean }>>(`/api/v1/notifications/${id}`);
+  return response.data.data;
+}

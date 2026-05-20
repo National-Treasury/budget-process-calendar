@@ -29,3 +29,8 @@ export async function disconnectMicrosoft() {
   const response = await api.post<ApiEnvelope<IntegrationSettings>>("/api/v1/integrations/microsoft/disconnect", {});
   return response.data.data;
 }
+
+export async function syncMicrosoft() {
+  const response = await api.post<ApiEnvelope<IntegrationSettings>>("/api/v1/integrations/microsoft/sync", {});
+  return response.data.data;
+}

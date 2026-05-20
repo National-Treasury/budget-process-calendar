@@ -31,7 +31,7 @@ export default function ChartWidget({
   return (
     <PageCard className="p-6">
       <div className="flex flex-col gap-2">
-        <p className="text-xs uppercase tracking-[0.24em] text-orange-600">{title}</p>
+        <p className="text-xs uppercase tracking-[0.24em] text-treasury-700">{title}</p>
         <h3 className="text-2xl font-semibold text-slate-950">{description}</h3>
       </div>
 
@@ -45,7 +45,7 @@ export default function ChartWidget({
                   style={{ height: `${Math.max((item.value / maxBarValue) * 100, 8)}%` }}
                 />
                 <div
-                  className="w-1/2 rounded-t-full bg-orange-500"
+                  className="w-1/2 rounded-t-full bg-treasury-500"
                   style={{ height: `${Math.max(((item.secondaryValue ?? 0) / maxBarValue) * 100, 4)}%` }}
                 />
               </div>
@@ -77,7 +77,7 @@ export default function ChartWidget({
                 </div>
                 <div className="mt-3 h-3 overflow-hidden rounded-full bg-slate-100">
                   <div
-                    className={cn("h-full rounded-full", ratio >= 70 ? "bg-emerald-500" : "bg-orange-500")}
+                    className={cn("h-full rounded-full", ratio >= 70 ? "bg-emerald-500" : "bg-treasury-500")}
                     style={{ width: `${Math.max(ratio, 4)}%` }}
                   />
                 </div>

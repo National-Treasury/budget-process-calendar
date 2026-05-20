@@ -13,7 +13,7 @@ export default function ApprovalListItem({ item, selected, onSelect }: ApprovalL
     <button
       type="button"
       className={`w-full rounded-2xl border px-4 py-3 text-left transition ${
-        selected ? "border-orange-300 bg-orange-50/70" : "border-slate-200 bg-white hover:bg-slate-50"
+        selected ? "border-treasury-300 bg-treasury-50/70" : "border-slate-200 bg-white hover:bg-slate-50"
       }`}
       onClick={() => onSelect(item)}
     >

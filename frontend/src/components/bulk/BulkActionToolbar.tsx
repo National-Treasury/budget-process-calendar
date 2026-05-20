@@ -7,17 +7,13 @@ import Select from "../ui/Select";
 
 interface BulkActionToolbarProps {
   selectedCount: number;
-  statusValue: string;
   ownerOptions: SelectOption[];
   typeOptions: SelectOption[];
-  onStatusChange: (value: string) => void;
-  onApplyStatus: () => void;
   onDelete: () => void;
   onClear: () => void;
   onShiftDates: (days: number) => void;
   onUpdateFields: (updates: Partial<{ process_owner: number; process_type: number; reminder_days: number }>) => void;
   canDelete?: boolean;
-  isApplyingStatus?: boolean;
   isApplyingFields?: boolean;
   isShifting?: boolean;
   isDeleting?: boolean;
@@ -25,17 +21,13 @@ interface BulkActionToolbarProps {
 
 export default function BulkActionToolbar({
   selectedCount,
-  statusValue,
   ownerOptions,
   typeOptions,
-  onStatusChange,
-  onApplyStatus,
   onDelete,
   onClear,
   onShiftDates,
   onUpdateFields,
   canDelete = true,
-  isApplyingStatus,
   isApplyingFields,
   isShifting,
   isDeleting,
@@ -48,36 +40,18 @@ export default function BulkActionToolbar({
   const hasFieldUpdates = ownerValue || typeValue || reminderValue;
 
   return (
-    <PageCard className="border border-orange-200 bg-orange-50/80 p-5">
+    <PageCard className="border border-treasury-200 bg-treasury-50/80 p-5">
       <div className="space-y-5">
         <div>
-          <p className="text-xs uppercase tracking-[0.24em] text-orange-700">Bulk actions</p>
+          <p className="text-xs uppercase tracking-[0.24em] text-treasury-700">Bulk actions</p>
           <h3 className="mt-2 text-xl font-semibold text-slate-950">{selectedCount} event(s) selected</h3>
           <p className="mt-2 max-w-2xl text-sm text-slate-600">
-            Shift dates, apply workflow status transitions, or update owner/type/reminder values for selected events.
+            Shift dates or update owner/type/reminder values for selected events.
           </p>
         </div>
 
-        <div className="grid gap-4 xl:grid-cols-3">
-          <div className="rounded-2xl border border-orange-200/70 bg-white/80 p-4">
-            <Select
-              label="Status transition"
-              placeholder="Choose status"
-              options={[
-                { label: "Draft", value: "draft" },
-                { label: "Active", value: "active" },
-                { label: "Completed", value: "completed" },
-                { label: "Cancelled", value: "cancelled" },
-              ]}
-              value={statusValue}
-              onChange={(event) => onStatusChange(event.target.value)}
-            />
-            <Button className="mt-3 w-full" onClick={onApplyStatus} disabled={!statusValue || isApplyingStatus}>
-              {isApplyingStatus ? "Applying..." : "Apply status"}
-            </Button>
-          </div>
-
-          <div className="rounded-2xl border border-orange-200/70 bg-white/80 p-4">
+        <div className="grid gap-4 xl:grid-cols-2">
+          <div className="rounded-2xl border border-treasury-200/70 bg-white/80 p-4">
             <Input
               label="Shift dates by days"
               type="number"
@@ -99,7 +73,7 @@ export default function BulkActionToolbar({
             </Button>
           </div>
 
-          <div className="rounded-2xl border border-orange-200/70 bg-white/80 p-4">
+          <div className="rounded-2xl border border-treasury-200/70 bg-white/80 p-4">
             <div className="grid gap-3">
               <Select
                 label="Process owner"

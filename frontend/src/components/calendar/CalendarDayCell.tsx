@@ -26,13 +26,12 @@ export default function CalendarDayCell({
       <div className={cn(
         compact ? "min-h-24 p-2" : "min-h-36 p-3",
         "rounded-3xl border transition-colors",
-        isHoliday 
-          ? "border-[#8c1603]/20 bg-[#8c1603]/5" 
-          : "border-slate-200 bg-white/80"
+        isHoliday ? "border-[#8c1603]/20 bg-white/80" : "border-slate-200 bg-white/80"
       )}>
-      <div className="mb-2 flex items-center justify-between">
+      <div className="mb-2 grid grid-cols-[1fr_auto_1fr] items-center">
         <span className={cn("text-sm font-semibold", isHoliday ? "text-[#8c1603]" : "text-slate-900")}>{dayNumber}</span>
-        {day.holidays.length ? <HolidayBadge holiday={day.holidays[0]} compact={compact} /> : null}
+        {day.holidays.length ? <HolidayBadge holiday={day.holidays[0]} compact={compact} /> : <span />}
+        <span />
       </div>
 
       <div className="space-y-1.5">

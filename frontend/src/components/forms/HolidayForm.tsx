@@ -12,7 +12,7 @@ import type { BaseEntityFormProps } from "./types";
 
 const schema = z.object({
   name: z.string().min(2, "Name is required."),
-  date: z.string().min(1, "Holiday date is required."),
+  date: z.string().min(1, "Public holiday date is required."),
   observed_date: z.string().optional(),
   financial_year: z.coerce.number().int().positive("Choose a financial year."),
   is_public_holiday: z.boolean().default(true),
@@ -72,7 +72,7 @@ export default function HolidayForm({
         error={errors.financial_year?.message}
         {...register("financial_year")}
       />
-      <Input label="Holiday date" type="date" error={errors.date?.message} {...register("date")} />
+      <Input label="Public holiday date" type="date" error={errors.date?.message} {...register("date")} />
       <Input label="Observed date" type="date" error={errors.observed_date?.message} {...register("observed_date")} />
       <div className="md:col-span-2">
         <Checkbox label="This is an official public holiday" {...register("is_public_holiday")} />

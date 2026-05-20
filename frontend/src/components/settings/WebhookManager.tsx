@@ -37,7 +37,7 @@ export default function WebhookManager({
   return (
     <div className="grid gap-6">
       <PageCard className="grid gap-4">
-        <p className="text-xs uppercase tracking-[0.24em] text-orange-600">Create webhook</p>
+        <p className="text-xs uppercase tracking-[0.24em] text-treasury-700">Create webhook</p>
         <div className="grid gap-4 md:grid-cols-2">
           <Input label="Name" placeholder="Operations Feed" value={name} onChange={(event) => setName(event.target.value)} />
           <Input
@@ -96,7 +96,7 @@ export default function WebhookManager({
       </PageCard>
 
       <PageCard className="grid gap-4">
-        <p className="text-xs uppercase tracking-[0.24em] text-orange-600">Registered webhooks</p>
+        <p className="text-xs uppercase tracking-[0.24em] text-treasury-700">Registered webhooks</p>
         {isLoading ? <p className="text-sm text-slate-500">Loading webhooks...</p> : null}
         {!isLoading && !webhooks.length ? <p className="text-sm text-slate-500">No webhooks registered yet.</p> : null}
         {!isLoading

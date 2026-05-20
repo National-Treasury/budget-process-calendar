@@ -9,9 +9,9 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const variantClasses: Record<Variant, string> = {
-  primary: "bg-orange-600 text-white hover:bg-orange-700",
-  secondary: "bg-slate-900 text-white hover:bg-slate-800",
-  ghost: "border border-slate-300 bg-white text-slate-900 hover:bg-slate-50",
+  primary: "bg-[#8C1603] text-white shadow-sm shadow-[#8C1603]/15 hover:bg-[#6f1102]",
+  secondary: "bg-[#8C1603] text-white shadow-sm shadow-[#8C1603]/15 hover:bg-[#6f1102]",
+  ghost: "border border-[#bed6b4] bg-white text-[#102917] hover:bg-[#f2f7f0]",
   danger: "bg-rose-600 text-white hover:bg-rose-700",
 };
 
@@ -24,7 +24,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
       ref={ref}
       type={type}
       className={cn(
-        "inline-flex items-center justify-center rounded-2xl px-4 py-2.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-60",
+        "inline-flex items-center justify-center rounded-lg px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60",
         variantClasses[variant],
         className,
       )}

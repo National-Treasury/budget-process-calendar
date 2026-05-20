@@ -1,40 +1,6 @@
 from rest_framework import serializers
 
-from apps.notifications.models import NotificationItem, NotificationPreferences, WebhookSubscription
-
-
-class NotificationPreferencesSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = NotificationPreferences
-        fields = [
-            "id",
-            "email_enabled",
-            "in_app_enabled",
-            "reminder_days_default",
-            "digest_frequency",
-            "notify_on_due_soon",
-            "notify_on_overdue",
-            "notify_on_status_change",
-            "quiet_hours_start",
-            "quiet_hours_end",
-            "created_at",
-            "updated_at",
-        ]
-        read_only_fields = ["id", "created_at", "updated_at"]
-
-    def validate(self, attrs):
-        start = attrs.get("quiet_hours_start")
-        end = attrs.get("quiet_hours_end")
-        instance = getattr(self, "instance", None)
-        if instance:
-            if start is None:
-                start = instance.quiet_hours_start
-            if end is None:
-                end = instance.quiet_hours_end
-
-        if (start and not end) or (end and not start):
-            raise serializers.ValidationError("Provide both quiet_hours_start and quiet_hours_end or leave both empty.")
-        return attrs
+from apps.notifications.models import NotificationItem, WebhookSubscription
 
 
 class WebhookSubscriptionSerializer(serializers.ModelSerializer):

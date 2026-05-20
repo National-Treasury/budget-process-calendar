@@ -17,23 +17,27 @@ class EmailTemplateService:
     def _base_html(*, heading: str, intro: str, body_html: str, cta_url: str | None = None, cta_label: str = "Open dashboard") -> str:
         cta_html = (
             f'<p style="margin:20px 0 0;"><a href="{escape(cta_url)}" '
-            'style="display:inline-block;background:#ea580c;color:#ffffff;text-decoration:none;'
+            'style="display:inline-block;background:#8C1603;color:#ffffff;text-decoration:none;'
             'padding:10px 14px;border-radius:8px;font-weight:600;">'
             f"{escape(cta_label)}</a></p>"
             if cta_url
             else ""
         )
         return (
-            '<!doctype html><html><body style="margin:0;background:#f8fafc;color:#0f172a;'
+            '<!doctype html><html><body style="margin:0;background:#f3f0e6;color:#17231a;'
             'font-family:Arial,sans-serif;">'
             '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" '
             'style="max-width:680px;margin:0 auto;padding:24px;">'
-            '<tr><td style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:24px;">'
-            f'<h1 style="margin:0 0 12px;font-size:20px;">{escape(heading)}</h1>'
-            f'<p style="margin:0 0 20px;color:#334155;">{escape(intro)}</p>'
+            '<tr><td style="background:#07170c;border-radius:12px 12px 0 0;padding:14px 24px;'
+            'color:#ffffff;font-weight:700;">National Treasury</td></tr>'
+            '<tr><td style="background:#ffffff;border:1px solid #bed6b4;border-top:0;'
+            'border-radius:0 0 12px 12px;padding:24px;">'
+            f'<h1 style="margin:0 0 12px;font-size:20px;color:#17231a;">{escape(heading)}</h1>'
+            f'<p style="margin:0 0 20px;color:#254a25;">{escape(intro)}</p>'
             f"{body_html}"
             f"{cta_html}"
-            '<p style="margin:24px 0 0;font-size:12px;color:#64748b;">Budget Process Calendar</p>'
+            '<p style="margin:24px 0 0;font-size:12px;color:#64748b;border-top:1px solid #ddebd7;'
+            'padding-top:12px;">Budget Process Calendar</p>'
             "</td></tr></table></body></html>"
         )
 
@@ -41,42 +45,52 @@ class EmailTemplateService:
         digest_label = str(context.get("digest_label", "Realtime")).strip() or "Realtime"
         reference_date = str(context.get("reference_date", ""))
         due_soon_events = list(context.get("due_soon_events", []))
-        overdue_events = list(context.get("overdue_events", []))
+        today_events = list(context.get("today_events", []))
+        upcoming_events = list(context.get("upcoming_events", []))
         dashboard_url = str(context.get("dashboard_url", "")).strip()
 
-        subject = f"{digest_label} budget calendar digest ({len(due_soon_events)} due soon, {len(overdue_events)} overdue)"
+        if not today_events and not upcoming_events:
+            today_events = [event for event in due_soon_events if getattr(event, "reminder_days", 0) == 0]
+            upcoming_events = [event for event in due_soon_events if getattr(event, "reminder_days", 0) > 0]
+
+        total_processes = len(today_events) + len(upcoming_events)
+        subject = f"{digest_label} budget calendar digest ({total_processes} processes)"
 
         text_lines = [f"{digest_label} digest for {reference_date}", ""]
-        text_lines.append("Due soon events:")
-        if due_soon_events:
-            for event in due_soon_events[:10]:
+        if today_events:
+            text_lines.append("Today's Processes:")
+            for event in today_events[:10]:
                 text_lines.append(f"- {self._format_date(event.start_date)}: {event.title} ({event.process_owner.name})")
-        else:
-            text_lines.append("- none")
-
-        text_lines.append("")
-        text_lines.append("Overdue events:")
-        if overdue_events:
-            for event in overdue_events[:10]:
+        if upcoming_events:
+            if today_events:
+                text_lines.append("")
+            text_lines.append("Upcoming Processes:")
+            for event in upcoming_events[:10]:
                 text_lines.append(f"- {self._format_date(event.start_date)}: {event.title} ({event.process_owner.name})")
-        else:
+        if not today_events and not upcoming_events:
+            text_lines.append("Upcoming Processes:")
             text_lines.append("- none")
 
         if dashboard_url:
             text_lines.append("")
             text_lines.append(f"Open dashboard: {dashboard_url}")
 
-        due_items_html = self._event_list_html(due_soon_events)
-        overdue_items_html = self._event_list_html(overdue_events)
+        body_sections: list[str] = []
+        if today_events:
+            body_sections.append('<h2 style="margin:0 0 8px;font-size:16px;">Today\'s Processes</h2>')
+            body_sections.append(self._event_list_html(today_events))
+        if upcoming_events:
+            heading_margin = "20px" if today_events else "0"
+            body_sections.append(f'<h2 style="margin:{heading_margin} 0 8px;font-size:16px;">Upcoming Processes</h2>')
+            body_sections.append(self._event_list_html(upcoming_events))
+        if not body_sections:
+            body_sections.append('<h2 style="margin:0 0 8px;font-size:16px;">Upcoming Processes</h2>')
+            body_sections.append(self._event_list_html([]))
+
         html = self._base_html(
             heading=f"{digest_label} budget calendar digest",
             intro=f"Date: {reference_date}",
-            body_html=(
-                '<h2 style="margin:0 0 8px;font-size:16px;">Due soon events</h2>'
-                f"{due_items_html}"
-                '<h2 style="margin:20px 0 8px;font-size:16px;">Overdue events</h2>'
-                f"{overdue_items_html}"
-            ),
+            body_html="".join(body_sections),
             cta_url=dashboard_url or None,
             cta_label="Open dashboard",
         )
@@ -175,9 +189,11 @@ class EmailTemplateService:
             text_lines.append("Detailed changes:")
             for item in change_items:
                 field_label = str(item.get("field_label", item.get("field_name", "Field")))
-                old_value = str(item.get("old_value", "")) or "—"
-                new_value = str(item.get("new_value", "")) or "—"
-                text_lines.append(f"- {field_label}: {old_value} -> {new_value}")
+                old_value = str(item.get("old_value", "")) or "No previous value"
+                new_value = str(item.get("new_value", "")) or "No new value"
+                text_lines.append(f"- {field_label}")
+                text_lines.append(f"  Previous value: {old_value}")
+                text_lines.append(f"  New value: {new_value}")
         if changed_by_email:
             text_lines.append(f"Changed by: {changed_by_email}")
         if dashboard_url:
@@ -187,17 +203,20 @@ class EmailTemplateService:
         if changed_fields:
             body_rows.append(f"<p style=\"margin:0 0 6px;\"><strong>Changed fields:</strong> {escape(', '.join(changed_fields))}</p>")
         if change_items:
-            detail_lines = ['<ul style="margin:8px 0 0;padding-left:20px;color:#1e293b;">']
+            detail_lines = ['<div style="margin:8px 0 0;">']
             for item in change_items:
                 field_label = str(item.get("field_label", item.get("field_name", "Field")))
-                old_value = str(item.get("old_value", "")) or "—"
-                new_value = str(item.get("new_value", "")) or "—"
+                old_value = str(item.get("old_value", "")) or "No previous value"
+                new_value = str(item.get("new_value", "")) or "No new value"
                 detail_lines.append(
-                    "<li style=\"margin:0 0 6px;\">"
-                    f"{escape(field_label)}: <strong>{escape(old_value)}</strong> &rarr; <strong>{escape(new_value)}</strong>"
-                    "</li>"
+                    '<div style="margin:0 0 10px;padding:10px 12px;border:1px solid #ddebd7;'
+                    'border-left:4px solid #8C1603;border-radius:8px;background:#f7f4ea;">'
+                    f'<p style="margin:0 0 6px;font-weight:700;color:#17231a;">{escape(field_label)}</p>'
+                    f'<p style="margin:0 0 4px;color:#334155;"><strong>Previous value:</strong> {escape(old_value)}</p>'
+                    f'<p style="margin:0;color:#334155;"><strong>New value:</strong> {escape(new_value)}</p>'
+                    "</div>"
                 )
-            detail_lines.append("</ul>")
+            detail_lines.append("</div>")
             body_rows.append('<p style="margin:12px 0 6px;"><strong>Detailed changes:</strong></p>')
             body_rows.append("".join(detail_lines))
         if changed_by_email:
@@ -206,55 +225,6 @@ class EmailTemplateService:
         html = self._base_html(
             heading=f"Significant update: {event_title}",
             intro="One or more important event fields were updated.",
-            body_html="".join(body_rows),
-            cta_url=dashboard_url or None,
-            cta_label="Open dashboard",
-        )
-        return RenderedEmailTemplate(subject=subject, text="\n".join(text_lines), html=html)
-
-    def _render_critical_reminder_alert(self, context: dict) -> RenderedEmailTemplate:
-        event_title = str(context.get("event_title", "Event"))
-        event_start_date = str(context.get("event_start_date", ""))
-        process_owner_name = str(context.get("process_owner_name", ""))
-        process_type_name = str(context.get("process_type_name", ""))
-        reminder_kind = str(context.get("reminder_kind", "due_soon"))
-        reference_date = str(context.get("reference_date", ""))
-        dashboard_url = str(context.get("dashboard_url", "")).strip()
-
-        kind_label = "overdue" if reminder_kind == "overdue" else "due soon"
-        subject = f"Critical reminder: {event_title} ({kind_label})"
-
-        text_lines = [
-            f"Critical reminder for: {event_title}",
-            "",
-            f"Status: {kind_label}",
-        ]
-        if event_start_date:
-            text_lines.append(f"Event date: {event_start_date}")
-        if process_owner_name:
-            text_lines.append(f"Process owner: {process_owner_name}")
-        if process_type_name:
-            text_lines.append(f"Process type: {process_type_name}")
-        if reference_date:
-            text_lines.append(f"Reference date: {reference_date}")
-        if dashboard_url:
-            text_lines.extend(["", f"Open dashboard: {dashboard_url}"])
-
-        body_rows = [
-            f"<p style=\"margin:0 0 6px;\"><strong>Status:</strong> {escape(kind_label)}</p>",
-        ]
-        if event_start_date:
-            body_rows.append(f"<p style=\"margin:0 0 6px;\"><strong>Event date:</strong> {escape(event_start_date)}</p>")
-        if process_owner_name:
-            body_rows.append(f"<p style=\"margin:0 0 6px;\"><strong>Process owner:</strong> {escape(process_owner_name)}</p>")
-        if process_type_name:
-            body_rows.append(f"<p style=\"margin:0 0 6px;\"><strong>Process type:</strong> {escape(process_type_name)}</p>")
-        if reference_date:
-            body_rows.append(f"<p style=\"margin:0 0 6px;\"><strong>Reference date:</strong> {escape(reference_date)}</p>")
-
-        html = self._base_html(
-            heading=f"Critical reminder: {event_title}",
-            intro=f"This event is marked as {kind_label}.",
             body_html="".join(body_rows),
             cta_url=dashboard_url or None,
             cta_label="Open dashboard",
@@ -327,7 +297,7 @@ class EmailTemplateService:
         if not events:
             return '<p style="margin:0;color:#64748b;">None</p>'
 
-        rows: list[str] = ['<ul style="margin:0;padding-left:20px;color:#1e293b;">']
+        rows: list[str] = ['<ul style="margin:0;padding-left:20px;color:#17231a;">']
         for event in events[:10]:
             rows.append(
                 "<li style=\"margin:0 0 6px;\">"
@@ -347,8 +317,6 @@ class EmailTemplateService:
             return self._render_integration_status_alert(context)
         if template_type == "EVENT_CHANGE_ALERT":
             return self._render_event_change_alert(context)
-        if template_type == "CRITICAL_REMINDER_ALERT":
-            return self._render_critical_reminder_alert(context)
         if template_type == "DEFAULT_PASSWORD":
             return self._render_default_password(context)
         return self._render_generic_alert(context)

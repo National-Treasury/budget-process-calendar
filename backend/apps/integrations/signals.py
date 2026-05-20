@@ -15,10 +15,10 @@ def on_calendar_event_saved(sender, instance: CalendarEvent, created: bool, raw:
         return
     try:
         if created:
-            OutlookServiceInstance.sync_event_created(event=instance, owner_user=instance.created_by)
+            OutlookServiceInstance.sync_event_created(event=instance)
             TeamsServiceInstance.notify_event_created(event=instance)
         else:
-            OutlookServiceInstance.sync_event_updated(event=instance, owner_user=instance.created_by)
+            OutlookServiceInstance.sync_event_updated(event=instance)
     except Exception:  # noqa: BLE001
         pass
 
@@ -26,7 +26,7 @@ def on_calendar_event_saved(sender, instance: CalendarEvent, created: bool, raw:
 @receiver(post_delete, sender=CalendarEvent)
 def on_calendar_event_deleted(sender, instance: CalendarEvent, **kwargs):
     try:
-        OutlookServiceInstance.sync_event_deleted(event=instance, owner_user=instance.created_by)
+        OutlookServiceInstance.sync_event_deleted(event=instance)
     except Exception:  # noqa: BLE001
         pass
 

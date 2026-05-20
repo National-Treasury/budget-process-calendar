@@ -3,6 +3,7 @@ import {
   connectMicrosoft,
   disconnectMicrosoft,
   getIntegrationSettings,
+  syncMicrosoft,
   updateIntegrationSettings,
   type IntegrationSettingsPatchPayload,
 } from "./api";
@@ -39,6 +40,16 @@ export function useDisconnectMicrosoft() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: disconnectMicrosoft,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["integrations", "settings"] });
+    },
+  });
+}
+
+export function useSyncMicrosoft() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: syncMicrosoft,
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["integrations", "settings"] });
     },

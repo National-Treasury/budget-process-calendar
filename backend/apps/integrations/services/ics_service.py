@@ -28,6 +28,21 @@ class ICSService:
     def _format_timestamp(value) -> str:
         return value.strftime("%Y%m%dT%H%M%SZ")
 
+    @staticmethod
+    def _user_can_see_all_calendar_events(user) -> bool:
+        return bool(getattr(user, "is_superuser", False) or getattr(user, "role", "") in {"SUPER_ADMIN", "CALENDAR_ADMIN"})
+
+    @classmethod
+    def _events_for_user(cls, *, user):
+        events = CalendarEvent.objects.select_related("process_type").filter(start_date__isnull=False)
+        if cls._user_can_see_all_calendar_events(user):
+            return events.order_by("start_date", "title")
+
+        process_type_ids = list(user.assigned_process_types.values_list("id", flat=True))
+        if not process_type_ids:
+            return events.none()
+        return events.filter(process_type_id__in=process_type_ids).order_by("start_date", "title")
+
     @classmethod
     def _event_lines(cls, event: CalendarEvent) -> list[str]:
         if not event.start_date:
@@ -60,11 +75,7 @@ class ICSService:
 
     @classmethod
     def generate_user_calendar_feed(cls, *, user) -> str:
-        events = (
-            CalendarEvent.objects.select_related("process_type")
-            .filter(created_by=user, start_date__isnull=False)
-            .order_by("start_date", "title")
-        )
+        events = cls._events_for_user(user=user)
         lines = [
             "BEGIN:VCALENDAR",
             "VERSION:2.0",

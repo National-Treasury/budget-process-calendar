@@ -17,9 +17,25 @@ const recurringEventSchema = z.object({
 
 type RecurringEventFormValues = z.infer<typeof recurringEventSchema>;
 
+function parseLocalDate(value: string) {
+  const [year, month, day] = value.split("-").map(Number);
+  return new Date(year, month - 1, day);
+}
+
+function formatLocalDate(value: Date) {
+  const year = value.getFullYear();
+  const month = String(value.getMonth() + 1).padStart(2, "0");
+  const day = String(value.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 function addMonths(baseDate: Date, months: number) {
   const result = new Date(baseDate);
-  result.setMonth(result.getMonth() + months);
+  const targetMonthIndex = result.getMonth() + months;
+  const targetYear = result.getFullYear() + Math.floor(targetMonthIndex / 12);
+  const targetMonth = ((targetMonthIndex % 12) + 12) % 12;
+  const lastDayOfTargetMonth = new Date(targetYear, targetMonth + 1, 0).getDate();
+  result.setFullYear(targetYear, targetMonth, Math.min(result.getDate(), lastDayOfTargetMonth));
   return result;
 }
 
@@ -41,16 +57,30 @@ function buildPreviewDates(baseEvent: CalendarEvent | undefined, values: Recurri
     return [];
   }
 
-  const endDate = new Date(values.end_date);
-  let cursor = shiftDate(new Date(baseEvent.start_date), values.recurrence_type, values.interval);
+  const endDate = parseLocalDate(values.end_date);
+  const baseDate = parseLocalDate(baseEvent.start_date);
   const dates: string[] = [];
+  let occurrence = 1;
 
+  let cursor = shiftDate(baseDate, values.recurrence_type, values.interval * occurrence);
   while (cursor <= endDate && dates.length < 8) {
-    dates.push(cursor.toISOString().slice(0, 10));
-    cursor = shiftDate(cursor, values.recurrence_type, values.interval);
+    dates.push(formatLocalDate(cursor));
+    occurrence += 1;
+    cursor = shiftDate(baseDate, values.recurrence_type, values.interval * occurrence);
   }
 
   return dates;
+}
+
+function getIntervalLabel(values: RecurringEventFormValues) {
+  const unitByType = {
+    daily: "day",
+    weekly: "week",
+    monthly: "month",
+  };
+  const unit = unitByType[values.recurrence_type];
+  const plural = values.interval === 1 ? unit : `${unit}s`;
+  return `Every ${values.interval} ${plural}`;
 }
 
 interface RecurringEventFormProps {
@@ -116,7 +146,8 @@ export default function RecurringEventForm({
 
       <div className="md:col-span-2 rounded-3xl border border-slate-200 bg-slate-50/80 p-5">
         <p className="text-xs uppercase tracking-[0.24em] text-slate-500">Preview</p>
-        <h3 className="mt-2 text-lg font-semibold text-slate-950">Generated milestones</h3>
+        <h3 className="mt-2 text-lg font-semibold text-slate-950">Generated milestone preview</h3>
+        <p className="mt-1 text-sm text-slate-500">{getIntervalLabel(watchedValues)}</p>
         <div className="mt-4 flex flex-wrap gap-2">
           {previewDates.length ? (
             previewDates.map((previewDate) => (

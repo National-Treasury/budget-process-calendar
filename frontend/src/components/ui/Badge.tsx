@@ -4,10 +4,10 @@ import { cn } from "../../lib/utils";
 type Tone = "success" | "warning" | "danger" | "neutral";
 
 const toneClasses: Record<Tone, string> = {
-  success: "bg-emerald-100 text-emerald-800",
+  success: "bg-treasury-100 text-treasury-800",
   warning: "bg-amber-100 text-amber-900",
   danger: "bg-rose-100 text-rose-700",
-  neutral: "bg-slate-100 text-slate-700",
+  neutral: "bg-treasury-50 text-treasury-800",
 };
 
 export default function Badge({ children, tone = "neutral", className }: { children: ReactNode; tone?: Tone; className?: string }) {

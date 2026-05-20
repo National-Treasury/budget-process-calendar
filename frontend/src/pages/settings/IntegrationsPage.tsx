@@ -60,10 +60,10 @@ export default function IntegrationsPage() {
 
         {!isAnonymous && !settingsQuery.isLoading && !settingsQuery.isError && settingsQuery.data ? (
           <>
-            <PageCard className="border-dashed border-slate-300 bg-slate-50/90 text-sm text-slate-600">
+            {/* <PageCard className="border-dashed border-slate-300 bg-slate-50/90 text-sm text-slate-600">
               Sprint 9 integration controls are scoped to your account so each planner can manage their own external
               calendar and Teams delivery preferences safely.
-            </PageCard>
+            </PageCard> */}
             <IntegrationSettings settings={settingsQuery.data} />
           </>
         ) : null}

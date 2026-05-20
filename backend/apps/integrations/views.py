@@ -15,6 +15,7 @@ from apps.integrations.serializers import (
 from apps.integrations.services.ics_service import ICSServiceInstance
 from apps.integrations.services.integration_service import IntegrationServiceInstance
 from apps.integrations.services.microsoft_oauth_service import MicrosoftOAuthError
+from apps.integrations.services.outlook_service import OutlookServiceInstance
 from apps.notifications.services.notification_service import NotificationServiceInstance
 
 
@@ -59,6 +60,10 @@ class MicrosoftConnectView(APIView):
 
         create_audit_log(request.user, "UPDATE", settings, metadata={"mode": "microsoft_connect"})
         try:
+            OutlookServiceInstance.sync_user_calendar(user=request.user)
+        except Exception:  # noqa: BLE001
+            pass
+        try:
             NotificationServiceInstance.notify_integration_status(
                 user=request.user,
                 provider="Microsoft Outlook",
@@ -87,6 +92,22 @@ class MicrosoftDisconnectView(APIView):
             )
         except Exception:  # noqa: BLE001
             pass
+        return ok(IntegrationSettingsSerializer(settings, context={"request": request}).data)
+
+
+class MicrosoftSyncView(APIView):
+    permission_classes = [IsViewerOrAbove]
+
+    def post(self, request):
+        settings = IntegrationServiceInstance.get_or_create_settings(request.user)
+        if not settings.microsoft_connected:
+            return fail("MICROSOFT_NOT_CONNECTED", "Microsoft Outlook is not connected.", status=400)
+        try:
+            sync_result = OutlookServiceInstance.sync_user_calendar(user=request.user)
+        except Exception as error:  # noqa: BLE001
+            return fail("MICROSOFT_SYNC_FAILED", str(error), status=400)
+
+        create_audit_log(request.user, "UPDATE", settings, metadata={"mode": "microsoft_sync", "result": sync_result})
         return ok(IntegrationSettingsSerializer(settings, context={"request": request}).data)
 
 

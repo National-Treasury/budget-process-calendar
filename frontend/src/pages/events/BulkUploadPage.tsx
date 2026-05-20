@@ -70,7 +70,7 @@ export default function BulkUploadPage() {
       >
         <PageCard className="space-y-4">
           <div className="space-y-2">
-            <label htmlFor="bulk-upload-file" className="text-sm font-medium text-slate-700">
+            <label htmlFor="bulk-upload-file" className="field-label">
               Workbook (.xlsx)
             </label>
             <input
@@ -83,7 +83,7 @@ export default function BulkUploadPage() {
                 setResult(null);
                 mutation.reset();
               }}
-              className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 file:mr-4 file:rounded-xl file:border-0 file:bg-orange-100 file:px-3 file:py-2 file:text-sm file:font-medium file:text-orange-800"
+              className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 file:mr-4 file:rounded-xl file:border-0 file:bg-treasury-100 file:px-3 file:py-2 file:text-sm file:font-medium file:text-treasury-800"
             />
           </div>
 

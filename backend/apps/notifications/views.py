@@ -5,35 +5,14 @@ from apps.audits.services import create_audit_log
 from apps.common.api_response import fail, ok
 from apps.common.pagination import StandardPagination
 from apps.common.permissions import IsCalendarAdmin, IsViewerOrAbove
-from apps.notifications.models import NotificationPreferences, WebhookSubscription
+from apps.notifications.models import WebhookSubscription
 from apps.notifications.serializers import (
     NotificationItemSerializer,
-    NotificationPreferencesSerializer,
     WebhookSubscriptionSerializer,
     WebhookTestRequestSerializer,
 )
 from apps.notifications.services.notification_service import NotificationServiceInstance
 from apps.notifications.services.webhook_service import WebhookServiceInstance, WebhookValidationError
-
-
-class NotificationPreferencesView(APIView):
-    permission_classes = [IsViewerOrAbove]
-
-    def get_object(self, user):
-        preferences, _ = NotificationPreferences.objects.get_or_create(user=user)
-        return preferences
-
-    def get(self, request):
-        serializer = NotificationPreferencesSerializer(self.get_object(request.user))
-        return ok(serializer.data)
-
-    def patch(self, request):
-        preferences = self.get_object(request.user)
-        serializer = NotificationPreferencesSerializer(preferences, data=request.data, partial=True)
-        serializer.is_valid(raise_exception=True)
-        preferences = serializer.save()
-        create_audit_log(request.user, "UPDATE", preferences)
-        return ok(NotificationPreferencesSerializer(preferences).data)
 
 
 class WebhookListCreateView(APIView):
@@ -101,7 +80,9 @@ class NotificationListView(APIView):
         queryset = NotificationServiceInstance.list_in_app_notifications(user=request.user)
         paginator = StandardPagination()
         page = paginator.paginate_queryset(queryset, request)
-        return paginator.get_paginated_response(NotificationItemSerializer(page, many=True).data)
+        response = paginator.get_paginated_response(NotificationItemSerializer(page, many=True).data)
+        response.data["data"]["unread_count"] = NotificationServiceInstance.count_unread_in_app_notifications(user=request.user)
+        return response
 
 
 class NotificationMarkReadView(APIView):
@@ -112,6 +93,16 @@ class NotificationMarkReadView(APIView):
         if not notification:
             return fail("NOTIFICATION_NOT_FOUND", "Notification not found.", status=404)
         return ok(NotificationItemSerializer(notification).data)
+
+
+class NotificationDeleteView(APIView):
+    permission_classes = [IsViewerOrAbove]
+
+    def delete(self, request, pk: int):
+        deleted = NotificationServiceInstance.delete_notification(user=request.user, notification_id=pk)
+        if not deleted:
+            return fail("NOTIFICATION_NOT_FOUND", "Notification not found.", status=404)
+        return ok({"deleted": True})
 
 
 class NotificationMarkAllReadView(APIView):

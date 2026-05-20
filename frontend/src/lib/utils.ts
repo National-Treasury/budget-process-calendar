@@ -52,15 +52,37 @@ export function getErrorMessage(error: unknown, fallback = "Something went wrong
         }
       | undefined;
     const responseMessage = payload?.detail ?? payload?.error?.message;
+    if (responseMessage === "No active account found with the given credentials") {
+      return "The email or password you entered is incorrect.";
+    }
+
+    function firstMessage(value: unknown): string | null {
+      if (typeof value === "string" && value.trim()) {
+        return value;
+      }
+      if (Array.isArray(value)) {
+        for (const item of value) {
+          const message = firstMessage(item);
+          if (message) {
+            return message;
+          }
+        }
+      }
+      if (value && typeof value === "object") {
+        for (const item of Object.values(value)) {
+          const message = firstMessage(item);
+          if (message) {
+            return message;
+          }
+        }
+      }
+      return null;
+    }
 
     if (!responseMessage && payload && typeof payload === "object") {
-      for (const value of Object.values(payload)) {
-        if (typeof value === "string" && value.trim()) {
-          return value;
-        }
-        if (Array.isArray(value) && typeof value[0] === "string" && value[0].trim()) {
-          return value[0];
-        }
+      const message = firstMessage(payload);
+      if (message) {
+        return message;
       }
     }
 

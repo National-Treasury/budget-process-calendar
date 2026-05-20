@@ -1,18 +1,6 @@
 from django.contrib import admin
 
-from apps.notifications.models import NotificationItem, NotificationPreferences, WebhookSubscription
-
-
-@admin.register(NotificationPreferences)
-class NotificationPreferencesAdmin(admin.ModelAdmin):
-    list_display = [
-        "user",
-        "email_enabled",
-        "in_app_enabled",
-        "reminder_days_default",
-        "digest_frequency",
-        "updated_at",
-    ]
+from apps.notifications.models import NotificationItem, WebhookSubscription
 
 
 @admin.register(WebhookSubscription)

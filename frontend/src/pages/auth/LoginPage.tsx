@@ -38,15 +38,21 @@ export default function LoginPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center px-4 py-12">
-      <div className="w-full max-w-md">
-        <section className="panel p-8 sm:p-10">
-          <p className="text-sm uppercase tracking-[0.28em] text-slate-500">Sign in</p>
-          <h2 className="mt-4 text-4xl font-semibold text-slate-950">Welcome back</h2>
-          <p className="mt-3 text-sm leading-6 text-slate-600">
+      <div className="w-full max-w-[420px]">
+        <section className="panel overflow-hidden">
+          <div className="border-b border-treasury-100 bg-[#f7f4ea] px-7 py-5">
+            <div className="rounded-xl border border-[#c9971a]/35 bg-[#f7f4ea] p-3 shadow-inner">
+              <img src="/treasury-logo-compact.png" alt="National Treasury" className="h-24 w-full object-contain" />
+            </div>
+          </div>
+          <div className="p-7 sm:p-8">
+          <p className="text-sm font-semibold text-treasury-gold">Sign in</p>
+          <h2 className="mt-2 text-3xl font-semibold text-treasury-950">Welcome back</h2>
+          <p className="mt-3 text-sm leading-6 text-treasury-700">
             Use your platform account to continue managing the national budget calendar.
           </p>
 
-          <form className="mt-8 space-y-5" onSubmit={onSubmit}>
+          <form className="mt-7 space-y-5" onSubmit={onSubmit}>
             <Input label="Email" type="email" placeholder="name@example.gov.za" error={errors.email?.message} {...register("email")} />
             <Input label="Password" type="password" placeholder="Enter your password" error={errors.password?.message} {...register("password")} />
 
@@ -57,13 +63,14 @@ export default function LoginPage() {
             ) : null}
 
             <Button type="submit" className="w-full justify-center" disabled={loginMutation.isPending}>
-              {loginMutation.isPending ? "Signing in..." : "Continue to workspace"}
+              {loginMutation.isPending ? "Signing in..." : "Login"}
             </Button>
 
-            <Link className="block text-center text-sm font-medium text-orange-700 hover:text-orange-800" to="/forgot-password">
+            <Link className="block text-center text-sm font-medium text-treasury-700 hover:text-treasury-900" to="/forgot-password">
               Forgot password?
             </Link>
           </form>
+          </div>
         </section>
       </div>
     </div>

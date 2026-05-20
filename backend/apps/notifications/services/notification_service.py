@@ -1,15 +1,15 @@
 from __future__ import annotations
 
 import logging
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.core.mail import EmailMultiAlternatives
 from django.utils import timezone
 
 from apps.events.models import CalendarEvent
-from apps.integrations.services.teams_service import TeamsServiceInstance
-from apps.notifications.models import NotificationItem, NotificationPreferences
+from apps.notifications.models import NotificationItem
 from apps.notifications.services.email_templates import EmailTemplateServiceInstance
 
 logger = logging.getLogger(__name__)
@@ -17,21 +17,14 @@ logger = logging.getLogger(__name__)
 
 class NotificationService:
     ACTIVE_STATUSES = {"draft", "active"}
-    REMINDER_PRIORITY_STANDARD = "standard"
-    REMINDER_PRIORITY_CRITICAL = "critical"
-    STANDARD_DIGEST_WINDOWS = {
-        "morning": 9,
-        "afternoon": 14,
-    }
     SMART_NOTIFICATION_WINDOW = timedelta(minutes=30)
     FIELD_LABELS = {
-        "start_date": "start date",
-        "end_date": "end date",
-        "is_unallocated": "allocation status",
-        "status": "status",
-        "process_owner": "ownership",
-        "process_type": "process type",
-        "reminder_priority": "reminder priority",
+        "start_date": "Start date",
+        "end_date": "End date",
+        "is_unallocated": "Allocation status",
+        "status": "Status",
+        "process_owner": "Process owner",
+        "process_type": "Process type",
     }
 
     @classmethod
@@ -51,66 +44,31 @@ class NotificationService:
             )
         return items
 
-    @staticmethod
-    def _is_within_quiet_hours(*, now_time: time, quiet_start: time | None, quiet_end: time | None) -> bool:
-        if not quiet_start or not quiet_end:
-            return False
-
-        if quiet_start == quiet_end:
-            return True
-        if quiet_start < quiet_end:
-            return quiet_start <= now_time < quiet_end
-        return now_time >= quiet_start or now_time < quiet_end
-
     @classmethod
-    def _get_due_soon_events(cls, *, reference_date: date, reminder_days_default: int):
-        window_end = reference_date + timedelta(days=max(reminder_days_default, 0))
-        return list(
+    def _get_due_soon_events(cls, *, reference_date: date):
+        events = (
             CalendarEvent.objects.select_related("financial_year", "process_owner")
-            .filter(status__in=cls.ACTIVE_STATUSES, start_date__gte=reference_date, start_date__lte=window_end)
+            .filter(status__in=cls.ACTIVE_STATUSES, start_date__gte=reference_date)
             .order_by("start_date", "title")
         )
-
-    @classmethod
-    def _get_overdue_events(cls, *, reference_date: date):
         return list(
-            CalendarEvent.objects.select_related("financial_year", "process_owner")
-            .filter(status__in=cls.ACTIVE_STATUSES, start_date__lt=reference_date)
-            .order_by("start_date", "title")
+            event
+            for event in events
+            if event.start_date - timedelta(days=max(event.reminder_days, 0)) == reference_date
         )
-
-    @staticmethod
-    def _digest_label(preferences: NotificationPreferences) -> str:
-        if preferences.digest_frequency == "weekly":
-            return "Weekly"
-        if preferences.digest_frequency == "daily":
-            return "Daily"
-        return "Realtime"
-
-    @classmethod
-    def _split_events_by_priority(cls, events: list[CalendarEvent]) -> tuple[list[CalendarEvent], list[CalendarEvent]]:
-        critical_events: list[CalendarEvent] = []
-        standard_events: list[CalendarEvent] = []
-        for event in events:
-            if event.reminder_priority == cls.REMINDER_PRIORITY_CRITICAL:
-                critical_events.append(event)
-            else:
-                standard_events.append(event)
-        return critical_events, standard_events
-
-    @classmethod
-    def _resolve_standard_digest_window(cls, now_time: time) -> str | None:
-        morning_hour = int(getattr(settings, "STANDARD_DIGEST_MORNING_HOUR", cls.STANDARD_DIGEST_WINDOWS["morning"]))
-        afternoon_hour = int(getattr(settings, "STANDARD_DIGEST_AFTERNOON_HOUR", cls.STANDARD_DIGEST_WINDOWS["afternoon"]))
-        if now_time.hour == morning_hour:
-            return "morning"
-        if now_time.hour == afternoon_hour:
-            return "afternoon"
-        return None
 
     @staticmethod
     def _has_notification_item(*, user_id: int, grouped_key: str) -> bool:
         return NotificationItem.objects.filter(user_id=user_id, grouped_key=grouped_key).exists()
+
+    @staticmethod
+    def _event_is_relevant_to_user(*, event: CalendarEvent, user) -> bool:
+        if getattr(user, "is_superuser", False) or getattr(user, "role", "") in {"SUPER_ADMIN", "CALENDAR_ADMIN"}:
+            return True
+        assigned_process_type_ids = {
+            process_type.id for process_type in getattr(user, "assigned_process_types").all()
+        }
+        return bool(event.process_type_id and event.process_type_id in assigned_process_type_ids)
 
     @staticmethod
     def _create_scheduler_notification_item(
@@ -166,168 +124,90 @@ class NotificationService:
 
     @classmethod
     def dispatch_scheduled_notifications(cls, *, reference_date: date | None = None) -> dict:
-        reference_date_explicit = reference_date is not None
         target_date = reference_date or date.today()
-        now_time = timezone.localtime().time()
-        standard_digest_window = cls._resolve_standard_digest_window(now_time)
 
-        preferences_qs = NotificationPreferences.objects.select_related("user").all()
+        User = get_user_model()
+        users_qs = (
+            User.objects.filter(is_active=True)
+            .exclude(email="")
+            .prefetch_related("assigned_process_types")
+            .order_by("id")
+        )
+        all_due_soon_events = cls._get_due_soon_events(
+            reference_date=target_date,
+        )
         users_processed = 0
-        users_skipped_quiet_hours = 0
         emails_attempted = 0
         emails_sent = 0
         due_soon_total = 0
-        overdue_total = 0
-        critical_due_soon_total = 0
-        critical_overdue_total = 0
-        standard_due_soon_total = 0
-        standard_overdue_total = 0
-        critical_emails_sent = 0
-        standard_digests_sent = 0
-        standard_digests_deferred = 0
+        today_processes_total = 0
+        upcoming_processes_total = 0
+        digests_sent = 0
 
-        for preferences in preferences_qs:
+        for user in users_qs:
             users_processed += 1
-            if cls._is_within_quiet_hours(
-                now_time=now_time,
-                quiet_start=preferences.quiet_hours_start,
-                quiet_end=preferences.quiet_hours_end,
-            ):
-                users_skipped_quiet_hours += 1
-                continue
-
-            due_soon_events = cls._get_due_soon_events(
-                reference_date=target_date,
-                reminder_days_default=preferences.reminder_days_default,
-            )
-            overdue_events = cls._get_overdue_events(reference_date=target_date)
-
-            if not preferences.notify_on_due_soon:
-                due_soon_events = []
-            if not preferences.notify_on_overdue:
-                overdue_events = []
+            due_soon_events = [
+                event
+                for event in all_due_soon_events
+                if cls._event_is_relevant_to_user(event=event, user=user)
+            ]
 
             due_soon_total += len(due_soon_events)
-            overdue_total += len(overdue_events)
+            today_processes = [event for event in due_soon_events if event.reminder_days == 0]
+            upcoming_processes = [event for event in due_soon_events if event.reminder_days > 0]
+            today_processes_total += len(today_processes)
+            upcoming_processes_total += len(upcoming_processes)
 
-            critical_due_soon_events, standard_due_soon_events = cls._split_events_by_priority(due_soon_events)
-            critical_overdue_events, standard_overdue_events = cls._split_events_by_priority(overdue_events)
-            critical_due_soon_total += len(critical_due_soon_events)
-            critical_overdue_total += len(critical_overdue_events)
-            standard_due_soon_total += len(standard_due_soon_events)
-            standard_overdue_total += len(standard_overdue_events)
-
-            if preferences.email_enabled:
-                # Critical reminders are sent immediately and per event.
-                for reminder_kind, events in (
-                    ("due_soon", critical_due_soon_events),
-                    ("overdue", critical_overdue_events),
-                ):
-                    for event in events:
-                        grouped_key = f"reminder:critical:{reminder_kind}:{event.id}:{target_date.isoformat()}"
-                        if cls._has_notification_item(user_id=preferences.user_id, grouped_key=grouped_key):
-                            continue
-                        emails_attempted += 1
-                        delivered = cls._send_templated_email(
-                            recipient=preferences.user.email,
-                            template_type="CRITICAL_REMINDER_ALERT",
-                            context={
-                                "event_title": event.title,
-                                "event_start_date": event.start_date.isoformat() if event.start_date else "",
-                                "process_owner_name": event.process_owner.name if event.process_owner else "",
-                                "process_type_name": event.process_type.name if event.process_type else "",
-                                "reminder_kind": reminder_kind,
-                                "reference_date": target_date.isoformat(),
-                                "dashboard_url": getattr(settings, "APP_DASHBOARD_URL", "http://localhost:5173/dashboard"),
-                            },
-                        )
-                        if delivered:
-                            emails_sent += 1
-                            critical_emails_sent += 1
-                        kind_label = "due soon" if reminder_kind == "due_soon" else "overdue"
-                        cls._create_scheduler_notification_item(
-                            user_id=preferences.user_id,
-                            grouped_key=grouped_key,
-                            title=f"Critical reminder: {event.title}",
-                            message=f"{event.title} is {kind_label}.",
-                            event=event,
-                            metadata={
-                                "priority": cls.REMINDER_PRIORITY_CRITICAL,
-                                "reminder_kind": reminder_kind,
-                                "reference_date": target_date.isoformat(),
-                            },
-                        )
-
-                # Standard reminders are batched into digest windows.
-                has_standard_events = bool(standard_due_soon_events or standard_overdue_events)
-                should_send_standard_digest = reference_date_explicit or standard_digest_window is not None
-                if has_standard_events and should_send_standard_digest:
-                    window_label = standard_digest_window or "manual"
-                    grouped_key = f"digest:standard:{target_date.isoformat()}:{window_label}"
-                    if not cls._has_notification_item(user_id=preferences.user_id, grouped_key=grouped_key):
-                        emails_attempted += 1
-                        delivered = cls._send_templated_email(
-                            recipient=preferences.user.email,
-                            template_type="NOTIFICATION_DIGEST",
-                            context={
-                                "digest_label": f"Standard {window_label.title()} Digest" if window_label != "manual" else "Standard Digest",
-                                "reference_date": target_date.isoformat(),
-                                "due_soon_events": standard_due_soon_events,
-                                "overdue_events": standard_overdue_events,
-                                "dashboard_url": getattr(settings, "APP_DASHBOARD_URL", "http://localhost:5173/dashboard"),
-                            },
-                        )
-                        if delivered:
-                            emails_sent += 1
-                            standard_digests_sent += 1
-                        cls._create_scheduler_notification_item(
-                            user_id=preferences.user_id,
-                            grouped_key=grouped_key,
-                            title=f"Standard reminder digest ({window_label})",
-                            message=f"{len(standard_due_soon_events)} due soon, {len(standard_overdue_events)} overdue.",
-                            metadata={
-                                "priority": cls.REMINDER_PRIORITY_STANDARD,
-                                "window_label": window_label,
-                                "due_soon_count": len(standard_due_soon_events),
-                                "overdue_count": len(standard_overdue_events),
-                                "reference_date": target_date.isoformat(),
-                            },
-                        )
-                elif has_standard_events:
-                    standard_digests_deferred += 1
-
-            if overdue_events:
-                try:
-                    TeamsServiceInstance.notify_overdue_digest(
-                        user=preferences.user,
-                        overdue_events=overdue_events,
-                        reference_date=target_date,
+            if due_soon_events:
+                grouped_key = f"digest:reminder-days:{target_date.isoformat()}"
+                if not cls._has_notification_item(user_id=user.id, grouped_key=grouped_key):
+                    emails_attempted += 1
+                    delivered = cls._send_templated_email(
+                        recipient=user.email,
+                        template_type="NOTIFICATION_DIGEST",
+                        context={
+                            "digest_label": "Reminder Digest",
+                            "reference_date": target_date.isoformat(),
+                            "today_events": today_processes,
+                            "upcoming_events": upcoming_processes,
+                            "dashboard_url": getattr(settings, "APP_DASHBOARD_URL", "http://localhost:5173/dashboard"),
+                        },
                     )
-                except Exception:  # noqa: BLE001
-                    pass
+                    if delivered:
+                        emails_sent += 1
+                        digests_sent += 1
+                    cls._create_scheduler_notification_item(
+                        user_id=user.id,
+                        grouped_key=grouped_key,
+                        title="Reminder digest",
+                        message=f"{len(today_processes)} today's processes, {len(upcoming_processes)} upcoming processes.",
+                        metadata={
+                            "today_process_count": len(today_processes),
+                            "upcoming_process_count": len(upcoming_processes),
+                            "event_ids": [event.id for event in due_soon_events],
+                            "reference_date": target_date.isoformat(),
+                        },
+                    )
 
         return {
             "run_at": datetime.now(UTC).isoformat(),
             "reference_date": target_date.isoformat(),
             "users_processed": users_processed,
-            "users_skipped_quiet_hours": users_skipped_quiet_hours,
             "emails_attempted": emails_attempted,
             "emails_sent": emails_sent,
             "due_soon_total": due_soon_total,
-            "overdue_total": overdue_total,
-            "critical_due_soon_total": critical_due_soon_total,
-            "critical_overdue_total": critical_overdue_total,
-            "standard_due_soon_total": standard_due_soon_total,
-            "standard_overdue_total": standard_overdue_total,
-            "critical_emails_sent": critical_emails_sent,
-            "standard_digests_sent": standard_digests_sent,
-            "standard_digests_deferred": standard_digests_deferred,
-            "standard_digest_window": standard_digest_window,
+            "today_processes_total": today_processes_total,
+            "upcoming_processes_total": upcoming_processes_total,
+            "digests_sent": digests_sent,
         }
 
     @staticmethod
     def list_in_app_notifications(*, user):
         return NotificationItem.objects.select_related("event").filter(user=user).order_by("-created_at", "-id")
+
+    @staticmethod
+    def count_unread_in_app_notifications(*, user) -> int:
+        return NotificationItem.objects.filter(user=user, is_read=False).count()
 
     @staticmethod
     def mark_notification_read(*, user, notification_id: int):
@@ -347,41 +227,55 @@ class NotificationService:
     def mark_all_notifications_read(*, user) -> int:
         return NotificationItem.objects.filter(user=user, is_read=False).update(is_read=True, updated_at=timezone.now())
 
+    @staticmethod
+    def delete_notification(*, user, notification_id: int) -> bool:
+        deleted_count, _ = NotificationItem.objects.filter(id=notification_id, user=user).delete()
+        return bool(deleted_count)
+
     @classmethod
     def trigger_event_change_notifications(cls, *, event: CalendarEvent, changes: list, changed_by) -> dict:
         if not changes:
             return {"created": 0, "grouped": 0, "skipped": 0}
 
-        changed_fields = [change.field_name for change in changes if change.field_name in cls.FIELD_LABELS]
-        if not changed_fields:
+        changed_field_names = [change.field_name for change in changes if change.field_name in cls.FIELD_LABELS]
+        if not changed_field_names:
             return {"created": 0, "grouped": 0, "skipped": 0}
         change_items = cls._build_change_items(changes)
 
-        labels = [cls.FIELD_LABELS[field] for field in changed_fields]
+        labels = [cls.FIELD_LABELS[field] for field in changed_field_names]
         title = f"{event.title} updated"
         message = f"Significant update on {', '.join(labels)}."
         now = timezone.now()
         grouped_key = f"event:{event.id}:smart-change"
 
+        User = get_user_model()
         recipient_ids = {event.created_by_id}
         if getattr(changed_by, "id", None):
             recipient_ids.add(changed_by.id)
 
+        if event.process_type_id:
+            assigned_users = User.objects.filter(
+                assigned_process_types=event.process_type_id,
+                is_active=True,
+            ).values_list("id", flat=True)
+            recipient_ids.update(assigned_users)
+
         created_count = 0
         grouped_count = 0
         skipped_count = 0
+        forced_recipient = (getattr(settings, "EMAIL_FORCE_RECIPIENT", "") or "").strip()
+        emailed_recipients: set[str] = set()
 
         for user_id in recipient_ids:
             if not user_id:
                 skipped_count += 1
                 continue
-            preferences = NotificationPreferences.objects.select_related("user").filter(user_id=user_id).first()
-            if not preferences:
-                preferences = NotificationPreferences.objects.create(user_id=user_id)
-            if not preferences.in_app_enabled:
+            user = User.objects.filter(id=user_id, is_active=True).first()
+            if not user:
                 skipped_count += 1
                 continue
-            user_email = preferences.user.email if preferences.user else ""
+
+            user_email = user.email or ""
 
             existing = (
                 NotificationItem.objects.filter(
@@ -395,7 +289,8 @@ class NotificationService:
             )
             metadata = {
                 "event_id": event.id,
-                "changed_fields": changed_fields,
+                "changed_fields": labels,
+                "changed_field_names": changed_field_names,
                 "change_items": change_items,
                 "changed_by_user_id": getattr(changed_by, "id", None),
             }
@@ -406,25 +301,30 @@ class NotificationService:
                 existing.save(update_fields=["batch_count", "message", "metadata", "updated_at"])
                 grouped_count += 1
                 continue
+            else:
+                NotificationItem.objects.create(
+                    user_id=user_id,
+                    event=event,
+                    notification_type="event_change",
+                    title=title,
+                    message=message,
+                    grouped_key=grouped_key,
+                    metadata=metadata,
+                )
+                created_count += 1
 
-            NotificationItem.objects.create(
-                user_id=user_id,
-                event=event,
-                notification_type="event_change",
-                title=title,
-                message=message,
-                grouped_key=grouped_key,
-                metadata=metadata,
-            )
-            created_count += 1
-
-            if preferences.email_enabled and preferences.notify_on_status_change and user_email:
+            if user_email:
+                effective_recipient = forced_recipient or user_email
+                normalized_recipient = effective_recipient.strip().lower()
+                if not normalized_recipient or normalized_recipient in emailed_recipients:
+                    continue
+                emailed_recipients.add(normalized_recipient)
                 cls._send_templated_email(
                     recipient=user_email,
                     template_type="EVENT_CHANGE_ALERT",
                     context={
                         "event_title": event.title,
-                        "changed_fields": changed_fields,
+                        "changed_fields": labels,
                         "change_items": change_items,
                         "changed_by_email": getattr(changed_by, "email", ""),
                         "dashboard_url": getattr(settings, "APP_DASHBOARD_URL", "http://localhost:5173/dashboard"),

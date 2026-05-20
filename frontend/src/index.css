@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Merriweather:wght@700&family=Source+Sans+3:wght@400;500;600;700&display=swap");
 
 @tailwind base;
 @tailwind components;
@@ -6,9 +6,9 @@
 
 :root {
   color-scheme: light;
-  --bg: #f7f3eb;
-  --surface: rgba(255, 255, 255, 0.82);
-  --text: #1f2937;
+  --bg: #f7f4ea;
+  --surface: rgba(255, 255, 255, 0.9);
+  --text: #17231a;
 }
 
 * {
@@ -19,23 +19,40 @@ html,
 body,
 #root {
   min-height: 100%;
+  width: 100%;
+  overflow-x: hidden;
+}
+
+html {
+  font-size: 17px;
+}
+
+@media (max-width: 640px) {
+  html {
+    font-size: 16px;
+  }
 }
 
 body {
   margin: 0;
-  font-family: "DM Sans", sans-serif;
+  min-height: 100dvh;
+  font-family: "Source Sans 3", sans-serif;
   color: var(--text);
+  background-color: #f3f0e6;
   background:
-    radial-gradient(circle at top left, rgba(249, 115, 22, 0.14), transparent 38%),
-    radial-gradient(circle at bottom right, rgba(21, 128, 61, 0.14), transparent 32%),
-    linear-gradient(180deg, #fcfaf5 0%, #f4ecdf 100%);
+    linear-gradient(180deg, #fbfaf4 0%, #f3f0e6 100%);
+}
+
+#root {
+  min-height: 100dvh;
+  background: #f3f0e6;
 }
 
 h1,
 h2,
 h3,
 h4 {
-  font-family: "Fraunces", serif;
+  font-family: "Merriweather", serif;
 }
 
 button,
@@ -53,14 +70,24 @@ textarea {
 
 @layer components {
   .panel {
-    @apply rounded-3xl border border-slate-200/70 bg-white/80 shadow-soft backdrop-blur;
+    border: 1px solid rgba(190, 214, 180, 0.6);
+    border-radius: 0.875rem;
+    background: rgba(255, 255, 255, 0.94);
+    box-shadow: 0 12px 34px rgba(15, 23, 42, 0.07);
   }
 
   .panel-muted {
-    @apply rounded-3xl border border-white/40 bg-white/55 shadow-soft backdrop-blur;
+    border: 1px solid rgba(221, 235, 215, 0.8);
+    border-radius: 0.875rem;
+    background: rgba(255, 255, 255, 0.65);
+    box-shadow: 0 12px 34px rgba(15, 23, 42, 0.06);
   }
 
   .field-label {
-    @apply mb-2 block text-sm font-medium text-slate-700;
+    margin-bottom: 0.5rem;
+    display: block;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: #18391e;
   }
 }

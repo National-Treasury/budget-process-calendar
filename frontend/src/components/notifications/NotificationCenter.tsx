@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMarkAllNotificationsRead, useMarkNotificationRead, useNotifications } from "../../features/notifications/hooks";
+import { useDeleteNotification, useMarkAllNotificationsRead, useMarkNotificationRead, useNotifications } from "../../features/notifications/hooks";
 import { getErrorMessage } from "../../lib/utils";
 import ErrorState from "../ui/ErrorState";
 import LoadingState from "../ui/LoadingState";
@@ -11,6 +11,7 @@ export default function NotificationCenter() {
   const notificationsQuery = useNotifications({ page, page_size: 10 });
   const markReadMutation = useMarkNotificationRead();
   const markAllMutation = useMarkAllNotificationsRead();
+  const deleteMutation = useDeleteNotification();
 
   if (notificationsQuery.isLoading) {
     return <LoadingState message="Loading notifications..." />;
@@ -36,11 +37,16 @@ export default function NotificationCenter() {
         items={data.items}
         isMarkingRead={markReadMutation.isPending}
         isMarkingAll={markAllMutation.isPending}
+        isDeleting={deleteMutation.isPending}
+        unreadCount={data.unread_count ?? data.items.filter((item) => !item.is_read).length}
         onMarkRead={async (id) => {
           await markReadMutation.mutateAsync(id);
         }}
         onMarkAll={async () => {
           await markAllMutation.mutateAsync();
+        }}
+        onDelete={async (id) => {
+          await deleteMutation.mutateAsync(id);
         }}
       />
 
@@ -53,4 +59,3 @@ export default function NotificationCenter() {
     </div>
   );
 }
-

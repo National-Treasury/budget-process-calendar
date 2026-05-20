@@ -18,25 +18,17 @@ const schema = z.object({
 });
 
 const PRESET_COLORS = [
-  "#6366f1", // Indigo
-  "#4f46e5", // Deep indigo
-  "#8b5cf6", // Violet
-  "#a855f7", // Purple
-  "#ec4899", // Pink
-  "#f43f5e", // Rose
-  "#ef4444", // Red
-  "#f97316", // Orange
-  "#f59e0b", // Amber
-  "#eab308", // Yellow
-  "#84cc16", // Lime
-  "#10b981", // Emerald
-  "#14b8a6", // Teal
-  "#06b6d4", // Cyan
-  "#0ea5e9", // Sky
-  "#3b82f6", // Blue
-  "#0f766e", // Deep teal
-  "#15803d", // Green
-  "#92400e", // Brown
+  "#8c1603", // Official red
+  "#102917", // Treasury dark
+  "#32612d", // Treasury green
+  "#c9971a", // Gold
+  "#0f766e", // Teal
+  "#2563eb", // Blue
+  "#7c3aed", // Violet
+  "#be123c", // Rose
+  "#ea580c", // Orange
+  "#0891b2", // Cyan
+  "#4f46e5", // Indigo
   "#64748b", // Slate
   "#334155", // Deep slate
 ];
@@ -60,7 +52,7 @@ export default function ProcessTypeForm({
     defaultValues: {
       name: "",
       description: "",
-      color: "#6366f1",
+      color: "#8c1603",
       is_active: true,
     },
   });
@@ -71,7 +63,7 @@ export default function ProcessTypeForm({
     reset({
       name: initialValues?.name ?? "",
       description: initialValues?.description ?? "",
-      color: initialValues?.color ?? "#6366f1",
+      color: initialValues?.color ?? "#8c1603",
       is_active: initialValues?.is_active ?? true,
     });
   }, [initialValues, reset]);
@@ -82,7 +74,7 @@ export default function ProcessTypeForm({
       <Textarea label="Description" error={errors.description?.message} {...register("description")} />
 
       <div className="space-y-2">
-        <label className="text-sm font-medium text-slate-700">Color Coding</label>
+        <label className="field-label">Color Coding</label>
         <div className="flex flex-wrap gap-2">
           {PRESET_COLORS.map((color) => (
             <button

@@ -93,7 +93,7 @@ export default function UserForm({
             <FormField label="Process Types" error={errors.assigned_process_types?.message as string}>
               <select
                 multiple
-                className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-slate-900 outline-none transition focus:border-orange-500 focus:ring-2 focus:ring-orange-200"
+                className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-slate-900 outline-none transition focus:border-treasury-500 focus:ring-2 focus:ring-treasury-200"
                 value={(field.value ?? []).map((value) => String(value))}
                 onChange={(event) => {
                   const selectedIds = Array.from(event.target.selectedOptions).map((option) => Number(option.value));
