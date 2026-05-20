@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   useExportEventsCsv,
+  useExportEventsPdf,
   useExportEventsXlsx,
   useExportOverdueCsv,
   useExportSummaryItemsCsv,
@@ -19,6 +20,7 @@ export default function ExportButtonGroup({ filters }: ExportButtonGroupProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const exportEventsCsvMutation = useExportEventsCsv();
   const exportEventsXlsxMutation = useExportEventsXlsx();
+  const exportEventsPdfMutation = useExportEventsPdf();
   const exportUpcomingMutation = useExportUpcomingCsv();
   const exportOverdueMutation = useExportOverdueCsv();
   const exportSummaryItemsCsvMutation = useExportSummaryItemsCsv();
@@ -27,6 +29,7 @@ export default function ExportButtonGroup({ filters }: ExportButtonGroupProps) {
   const isBusy =
     exportEventsCsvMutation.isPending ||
     exportEventsXlsxMutation.isPending ||
+    exportEventsPdfMutation.isPending ||
     exportUpcomingMutation.isPending ||
     exportOverdueMutation.isPending ||
     exportSummaryItemsCsvMutation.isPending ||
@@ -55,6 +58,10 @@ export default function ExportButtonGroup({ filters }: ExportButtonGroupProps) {
     {
       label: "Export Excel",
       run: () => exportEventsXlsxMutation.mutateAsync(filters),
+    },
+    {
+      label: "Export PDF",
+      run: () => exportEventsPdfMutation.mutateAsync(filters),
     },
     {
       label: "Upcoming CSV",

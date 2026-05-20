@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronsUpDown, Copy, History, Pencil, Trash2 } from "lucide-react";
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import BulkActionToolbar from "../../components/bulk/BulkActionToolbar";
 import CrudPage from "../../components/crud/CrudPage";
@@ -27,7 +27,6 @@ import {
   updateEvent,
 } from "../../features/events/api";
 import { listFinancialYears } from "../../features/financial-years/api";
-import { getNotificationPreferences } from "../../features/notification-preferences/api";
 import { listProcessOwners } from "../../features/process-owners/api";
 import { listProcessTypes } from "../../features/process-types/api";
 import { createRecurringEvent, deleteRecurringEvent, listRecurringEvents } from "../../features/recurring/api";
@@ -62,7 +61,6 @@ export default function EventsPage() {
   const [editing, setEditing] = useState<CalendarEvent | null>(null);
   const [historyEvent, setHistoryEvent] = useState<CalendarEvent | null>(null);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
   const [financialYearFilter, setFinancialYearFilter] = useState("");
   const [processTypeFilter, setProcessTypeFilter] = useState("");
   const [processOwnerFilter, setProcessOwnerFilter] = useState("");
@@ -71,18 +69,16 @@ export default function EventsPage() {
   const [ordering, setOrdering] = useState<EventOrdering>("start_date");
   const [page, setPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
-  const [bulkStatus, setBulkStatus] = useState("");
   const [bulkFeedback, setBulkFeedback] = useState<string | null>(null);
   const deferredSearch = useDeferredValue(search);
 
   useEffect(() => {
     setPage(1);
-  }, [deferredSearch, statusFilter, financialYearFilter, processTypeFilter, processOwnerFilter, startDateAfterFilter, startDateBeforeFilter, ordering]);
+  }, [deferredSearch, financialYearFilter, processTypeFilter, processOwnerFilter, startDateAfterFilter, startDateBeforeFilter, ordering]);
 
   const reportFilters = useMemo(
     () => ({
       q: deferredSearch || undefined,
-      status: statusFilter || undefined,
       financial_year: financialYearFilter || undefined,
       process_type: processTypeFilter || undefined,
       process_owner: processOwnerFilter || undefined,
@@ -97,7 +93,6 @@ export default function EventsPage() {
       processTypeFilter,
       startDateAfterFilter,
       startDateBeforeFilter,
-      statusFilter,
       ordering,
     ],
   );
@@ -115,12 +110,12 @@ export default function EventsPage() {
     return (
       <button
         type="button"
-        className="inline-flex items-center gap-2 text-left text-xs font-semibold uppercase tracking-[0.2em] text-slate-500 transition hover:text-orange-700"
+        className="inline-flex items-center gap-2 text-left text-xs font-semibold uppercase tracking-[0.2em] text-slate-500 transition hover:text-treasury-700"
         onClick={() => toggleOrdering(field)}
         aria-label={`Sort by ${label} ${isActive && direction === "asc" ? "descending" : "ascending"}`}
       >
         <span>{label}</span>
-        <SortIcon aria-hidden="true" className={`h-3.5 w-3.5 ${isActive ? "text-orange-700" : "text-slate-400"}`} />
+        <SortIcon aria-hidden="true" className={`h-3.5 w-3.5 ${isActive ? "text-treasury-700" : "text-slate-400"}`} />
       </button>
     );
   }
@@ -129,7 +124,6 @@ export default function EventsPage() {
     queryKey: [
       "events",
       deferredSearch,
-      statusFilter,
       financialYearFilter,
       processTypeFilter,
       processOwnerFilter,
@@ -142,7 +136,6 @@ export default function EventsPage() {
     queryFn: () =>
       searchEvents({
         q: deferredSearch || undefined,
-        status: statusFilter || undefined,
         financial_year: financialYearFilter || undefined,
         process_type: processTypeFilter || undefined,
         process_owner: processOwnerFilter || undefined,
@@ -155,11 +148,6 @@ export default function EventsPage() {
       }),
   });
   const recurringQuery = useQuery({ queryKey: ["recurring-events"], queryFn: listRecurringEvents });
-  const notificationPreferencesQuery = useQuery({
-    queryKey: ["notification-preferences"],
-    queryFn: getNotificationPreferences,
-    enabled: canEditEvents,
-  });
   const yearsQuery = useQuery({ queryKey: ["event-form", "financial-years"], queryFn: () => listFinancialYears({ page_size: 100 }) });
   const typesQuery = useQuery({ queryKey: ["event-form", "process-types"], queryFn: () => listProcessTypes({ page_size: 100 }) });
   const ownersQuery = useQuery({ queryKey: ["event-form", "process-owners"], queryFn: () => listProcessOwners({ page_size: 100 }) });
@@ -225,7 +213,6 @@ export default function EventsPage() {
       await queryClient.invalidateQueries({ queryKey: ["events"] });
       setSelectedIds([]);
       setBulkFeedback(`Updated ${result.updated_count} event(s). Rejected ${result.rejected_count} event(s).`);
-      setBulkStatus("");
     },
   });
   const recurringMutation = useMutation({
@@ -292,21 +279,12 @@ export default function EventsPage() {
   );
   const allSelected = events.length > 0 && selectedIds.length === events.length;
   const hasActiveFilters = Boolean(
-    search || statusFilter || financialYearFilter || processTypeFilter || processOwnerFilter || startDateAfterFilter || startDateBeforeFilter,
+    search || financialYearFilter || processTypeFilter || processOwnerFilter || startDateAfterFilter || startDateBeforeFilter,
   );
   const activeFilterPills = useMemo(() => {
     const pills: string[] = [];
     if (search) {
       pills.push(`Search: ${search}`);
-    }
-    if (statusFilter) {
-      const statusLabel = {
-        draft: "Draft",
-        active: "Active",
-        completed: "Completed",
-        cancelled: "Cancelled",
-      }[statusFilter] ?? statusFilter;
-      pills.push(`Status: ${statusLabel}`);
     }
     if (financialYearFilter) {
       const yearLabel = yearOptions.find((option) => String(option.value) === financialYearFilter)?.label ?? financialYearFilter;
@@ -335,14 +313,12 @@ export default function EventsPage() {
     search,
     startDateAfterFilter,
     startDateBeforeFilter,
-    statusFilter,
     typeOptions,
     yearOptions,
   ]);
 
   function clearFilters() {
     setSearch("");
-    setStatusFilter("");
     setFinancialYearFilter("");
     setProcessTypeFilter("");
     setProcessOwnerFilter("");
@@ -395,7 +371,7 @@ export default function EventsPage() {
               {canOpenFromTitle ? (
                 <button
                   type="button"
-                  className="text-left font-medium text-slate-900 underline decoration-orange-300 underline-offset-4 transition hover:text-orange-700"
+                  className="text-left font-medium text-slate-900 underline decoration-treasury-300 underline-offset-4 transition hover:text-treasury-700"
                   onClick={() => {
                     mutation.reset();
                     setEditing(row);
@@ -449,91 +425,72 @@ export default function EventsPage() {
         render: (row: CalendarEvent) => `${row.reminder_days} day(s)`,
       },
       {
-        header: sortableHeader("Status", "status"),
-        render: (row: CalendarEvent) => (
-          <Badge
-            tone={
-              row.status === "active"
-                ? "success"
-                : row.status === "draft"
-                  ? "warning"
-                  : row.status === "cancelled"
-                    ? "danger"
-                    : "neutral"
-            }
-          >
-            {row.status}
-          </Badge>
-        ),
-      },
-      {
         header: "",
         render: (row: CalendarEvent) => {
           const restrictionReason = getEventRestrictionReason(row, canOverrideWorkflow);
           if (!canEditEvents) {
             return (
-              <Button variant="ghost" onClick={() => setHistoryEvent(row)}>
-                History
+              <Button
+                variant="ghost"
+                className="h-9 w-9 !px-0 !py-0"
+                aria-label={`View history for ${row.title}`}
+                title="History"
+                onClick={() => setHistoryEvent(row)}
+              >
+                <History aria-hidden="true" className="h-4 w-4" />
               </Button>
             );
           }
           return (
             <div className="space-y-2">
               <div className="flex flex-wrap items-start gap-2">
-                <details className="group relative">
-                  <summary className="inline-flex cursor-pointer list-none items-center justify-center rounded-2xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-900 transition hover:bg-slate-50 [&::-webkit-details-marker]:hidden">
-                    Actions
-                  </summary>
-                  <div className="absolute right-0 z-20 mt-2 w-44 rounded-2xl border border-slate-200 bg-white p-2 shadow-lg">
-                    <div className="space-y-1">
-                      <button
-                        type="button"
-                        disabled={!!restrictionReason}
-                        className="w-full rounded-xl px-3 py-2 text-left text-sm text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
-                        onClick={(event) => {
-                          event.currentTarget.closest("details")?.removeAttribute("open");
-                          mutation.reset();
-                          setEditing(row);
-                          setOpen(true);
-                        }}
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        disabled={duplicateMutation.isPending || !!restrictionReason}
-                        className="w-full rounded-xl px-3 py-2 text-left text-sm text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
-                        onClick={(event) => {
-                          event.currentTarget.closest("details")?.removeAttribute("open");
-                          void duplicateMutation.mutateAsync(row.id);
-                        }}
-                      >
-                        {duplicateMutation.isPending ? "Duplicating..." : "Duplicate"}
-                      </button>
-                      <button
-                        type="button"
-                        className="w-full rounded-xl px-3 py-2 text-left text-sm text-slate-700 transition hover:bg-slate-100"
-                        onClick={(event) => {
-                          event.currentTarget.closest("details")?.removeAttribute("open");
-                          setHistoryEvent(row);
-                        }}
-                      >
-                        History
-                      </button>
-                    </div>
-                  </div>
-                </details>
+                <Button
+                  variant="ghost"
+                  disabled={!!restrictionReason}
+                  className="h-9 w-9 !px-0 !py-0"
+                  aria-label={`Edit ${row.title}`}
+                  title="Edit"
+                  onClick={() => {
+                    mutation.reset();
+                    setEditing(row);
+                    setOpen(true);
+                  }}
+                >
+                  <Pencil aria-hidden="true" className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  disabled={duplicateMutation.isPending || !!restrictionReason}
+                  className="h-9 w-9 !px-0 !py-0"
+                  aria-label={`Duplicate ${row.title}`}
+                  title="Duplicate"
+                  onClick={() => void duplicateMutation.mutateAsync(row.id)}
+                >
+                  <Copy aria-hidden="true" className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="h-9 w-9 !px-0 !py-0"
+                  aria-label={`View history for ${row.title}`}
+                  title="History"
+                  onClick={() => setHistoryEvent(row)}
+                >
+                  <History aria-hidden="true" className="h-4 w-4" />
+                </Button>
                 {canDelete ? (
                   <Button
                     variant="danger"
                     disabled={!!restrictionReason}
+                    className="h-9 w-9 !px-0 !py-0"
+                    aria-label={`Delete ${row.title}`}
+                    title="Delete"
                     onClick={() => {
                       if (window.confirm(`Delete ${row.title}?`)) {
                         void deleteMutation.mutateAsync(row.id);
                       }
                     }}
                   >
-                    Delete
+                    <Trash2 aria-hidden="true" className="h-4 w-4" />
                   </Button>
                 ) : null}
               </div>
@@ -590,7 +547,7 @@ export default function EventsPage() {
             <PageCard className="p-6">
               <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                 <div>
-                  <p className="text-xs uppercase tracking-[0.24em] text-orange-600">Recurring events</p>
+                  <p className="text-xs uppercase tracking-[0.24em] text-treasury-700">Recurring events</p>
                   <h2 className="mt-2 text-2xl font-semibold text-slate-950">Automate repeat planning processes</h2>
                   <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-600">
                     Create a recurring rule from any existing process to generate weekly, monthly, or daily planning
@@ -645,7 +602,7 @@ export default function EventsPage() {
             <PageCard className="overflow-hidden p-0">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/70 px-5 py-4">
                 <div>
-                  <p className="text-xs uppercase tracking-[0.2em] text-orange-700">Search & filters</p>
+                  <p className="text-xs uppercase tracking-[0.2em] text-treasury-700">Search & filters</p>
 
                 </div>
                 <div className="flex items-center gap-2">
@@ -669,19 +626,7 @@ export default function EventsPage() {
                   />
                 </div>
 
-                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-6">
-                  <Select
-                    label="Status"
-                    placeholder="All statuses"
-                    options={[
-                      { label: "Draft", value: "draft" },
-                      { label: "Active", value: "active" },
-                      { label: "Completed", value: "completed" },
-                      { label: "Cancelled", value: "cancelled" },
-                    ]}
-                    value={statusFilter}
-                    onChange={(event) => setStatusFilter(event.target.value)}
-                  />
+                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
                   <Select
                     label="Financial year"
                     placeholder="All financial years"
@@ -734,16 +679,12 @@ export default function EventsPage() {
           canEditEvents && selectedIds.length ? (
             <BulkActionToolbar
               selectedCount={selectedIds.length}
-              statusValue={bulkStatus}
               ownerOptions={ownerOptions}
               typeOptions={typeOptions}
               canDelete={canDelete}
-              isApplyingStatus={bulkUpdateFieldsMutation.isPending}
               isApplyingFields={bulkUpdateFieldsMutation.isPending}
               isShifting={bulkShiftMutation.isPending}
               isDeleting={bulkDeleteMutation.isPending}
-              onStatusChange={setBulkStatus}
-              onApplyStatus={() => void bulkUpdateFieldsMutation.mutateAsync({ event_ids: selectedIds, updates: { status: bulkStatus } })}
               onDelete={() => {
                 if (window.confirm(`Delete ${selectedIds.length} selected event(s)?`)) {
                   void bulkDeleteMutation.mutateAsync(selectedIds);
@@ -788,7 +729,7 @@ export default function EventsPage() {
         onRetry={() => eventsQuery.refetch()}
         data={events}
         rowKey={(row) => row.id}
-        rowClassName={(row) => (selectedIds.includes(row.id) ? "ring-2 ring-orange-200" : undefined)}
+        rowClassName={(row) => (selectedIds.includes(row.id) ? "ring-2 ring-treasury-200" : undefined)}
         columns={columns}
         emptyTitle="No processes yet"
         emptyDescription="Create milestones for hearings, submissions, reviews, and publication deadlines."
@@ -820,7 +761,6 @@ export default function EventsPage() {
                   process_type: editing.process_type,
                   process_owner: editing.process_owner,
                   reminder_days: editing.reminder_days,
-                  reminder_priority: editing.reminder_priority,
                   status: editing.status,
                 }
                 : {
@@ -835,13 +775,13 @@ export default function EventsPage() {
                   financial_year: Number(financialYearFilter || yearOptions[0]?.value || 0),
                   process_type: 0,
                   process_owner: 0,
-                  reminder_days: notificationPreferencesQuery.data?.reminder_days_default ?? 3,
-                  reminder_priority: "standard",
+                  reminder_days: 3,
                   status: "active",
                 }
             }
             isSubmitting={mutation.isPending}
             submitError={mutation.isError ? getErrorMessage(mutation.error, "Unable to save the event.") : undefined}
+            allowPastDates={canOverrideWorkflow}
             onCancel={() => {
               mutation.reset();
               setOpen(false);
@@ -857,7 +797,7 @@ export default function EventsPage() {
       <Modal
         open={recurringOpen}
         title="Create recurring rule"
-        description="Use an existing milestone as the template and generate future instances at a daily, weekly, or monthly interval."
+        description="Use an existing milestone as the template and preview future instances using the selected daily, weekly, or monthly interval."
         onClose={() => {
           recurringMutation.reset();
           setRecurringOpen(false);

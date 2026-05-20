@@ -102,7 +102,7 @@ export default function DashboardPage() {
   return (
     <AppShell>
       <PageContainer
-        title={isViewer ? "Budget Process Portal" : "Analytics Dashboard"}
+        title={isViewer ? "" : "Analytics Dashboard"}
         description={isViewer ? "" : ""}
       >
         {isViewer ? (
@@ -111,7 +111,7 @@ export default function DashboardPage() {
           <>
             <PageCard className="grid gap-4 md:grid-cols-[minmax(0,1fr)_220px_220px]">
               <div>
-                <p className="text-xs uppercase tracking-[0.24em] text-orange-600">Analytics filters</p>
+                <p className="text-xs uppercase tracking-[0.24em] text-treasury-700">Analytics filters</p>
               </div>
               <Select
                 label="Financial year"

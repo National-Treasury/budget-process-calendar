@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Pencil, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
 import CrudPage from "../../components/crud/CrudPage";
@@ -9,21 +10,33 @@ import Button from "../../components/ui/Button";
 import Input from "../../components/ui/Input";
 import Pagination from "../../components/ui/Pagination";
 import PageCard from "../../components/ui/PageCard";
-import Select from "../../components/ui/Select";
+import SortableHeader from "../../components/ui/SortableHeader";
 import { listProcessTypes } from "../../features/process-types/api";
 import { createUser, deleteUser, listUsers, updateUser } from "../../features/users/api";
 import { getStoredUser } from "../../lib/auth";
 import { getErrorMessage, hasRole, ROLE_LABELS } from "../../lib/utils";
 import type { AuthUser, SelectOption } from "../../types";
 
+type UserOrdering =
+  | "email"
+  | "-email"
+  | "first_name"
+  | "-first_name"
+  | "last_name"
+  | "-last_name"
+  | "role"
+  | "-role"
+  | "created_at"
+  | "-created_at";
+
 export default function UsersPage() {
   const queryClient = useQueryClient();
   const user = getStoredUser();
-  const canManage = hasRole(user?.role, ["SUPER_ADMIN", "PROCESS_ADMIN"]);
+  const canManage = hasRole(user?.role, ["SUPER_ADMIN"]);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<AuthUser | null>(null);
   const [search, setSearch] = useState("");
-  const [ordering, setOrdering] = useState("email");
+  const [ordering, setOrdering] = useState<UserOrdering>("email");
   const [page, setPage] = useState(1);
 
   useEffect(() => {
@@ -83,18 +96,28 @@ export default function UsersPage() {
 
   const columns = useMemo(
     () => [
-      { header: "Email", render: (row: AuthUser) => <span className="font-medium text-slate-900">{row.email}</span> },
       {
-        header: "Name",
-        render: (row: AuthUser) => `${row.first_name} ${row.last_name}`.trim() || "-",
+        header: <SortableHeader label="Name" field="first_name" ordering={ordering} onChange={setOrdering} />,
+        render: (row: AuthUser) => row.first_name || "-",
       },
-      { header: "Role", render: (row: AuthUser) => <Badge tone="neutral">{ROLE_LABELS[row.role]}</Badge> },
+      {
+        header: <SortableHeader label="Surname" field="last_name" ordering={ordering} onChange={setOrdering} />,
+        render: (row: AuthUser) => row.last_name || "-",
+      },
+      {
+        header: <SortableHeader label="Email" field="email" ordering={ordering} onChange={setOrdering} />,
+        render: (row: AuthUser) => <span className="font-medium text-slate-900">{row.email}</span>,
+      },
+      { header: <SortableHeader label="Role" field="role" ordering={ordering} onChange={setOrdering} />, render: (row: AuthUser) => <Badge tone="neutral">{ROLE_LABELS[row.role]}</Badge> },
       {
         header: "Actions",
         render: (row: AuthUser) => (
           <div className="flex flex-wrap gap-2">
             <Button
               variant="ghost"
+              className="h-9 w-9 !px-0 !py-0"
+              aria-label={`Edit user ${row.email}`}
+              title="Edit"
               onClick={() => {
                 updateUserMutation.reset();
                 createUserMutation.reset();
@@ -102,24 +125,27 @@ export default function UsersPage() {
                 setOpen(true);
               }}
             >
-              Edit
+              <Pencil aria-hidden="true" className="h-4 w-4" />
             </Button>
             <Button
               variant="danger"
               disabled={deleteUserMutation.isPending || row.id === user?.id}
+              className="h-9 w-9 !px-0 !py-0"
+              aria-label={`Delete user ${row.email}`}
+              title="Delete"
               onClick={() => {
                 if (window.confirm(`Delete user ${row.email}?`)) {
                   void deleteUserMutation.mutateAsync(row.id);
                 }
               }}
             >
-              Delete
+              <Trash2 aria-hidden="true" className="h-4 w-4" />
             </Button>
           </div>
         ),
       },
     ],
-    [createUserMutation, deleteUserMutation, updateUserMutation, user?.id],
+    [createUserMutation, deleteUserMutation, ordering, updateUserMutation, user?.id],
   );
 
   const processTypeOptions: SelectOption[] = useMemo(
@@ -153,29 +179,12 @@ export default function UsersPage() {
           </Button>
         }
         filters={
-          <PageCard className="grid gap-4 md:grid-cols-2">
+          <PageCard>
             <Input
               label="Search users"
               placeholder="Search by email, name, or role"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-            />
-            <Select
-              label="Sort by"
-              value={ordering}
-              onChange={(event) => setOrdering(event.target.value)}
-              options={[
-                { label: "Email (A-Z)", value: "email" },
-                { label: "Email (Z-A)", value: "-email" },
-                { label: "First name (A-Z)", value: "first_name" },
-                { label: "First name (Z-A)", value: "-first_name" },
-                { label: "Last name (A-Z)", value: "last_name" },
-                { label: "Last name (Z-A)", value: "-last_name" },
-                { label: "Role (A-Z)", value: "role" },
-                { label: "Role (Z-A)", value: "-role" },
-                { label: "Newest first", value: "-created_at" },
-                { label: "Oldest first", value: "created_at" },
-              ]}
             />
           </PageCard>
         }

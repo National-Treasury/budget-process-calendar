@@ -94,7 +94,7 @@ export function DuplicationWizard() {
             <span
               key={item.label}
               className={`rounded-full px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] ${
-                item.active ? "bg-orange-500 text-white" : "bg-slate-100 text-slate-500"
+                item.active ? "bg-treasury-500 text-white" : "bg-slate-100 text-slate-500"
               }`}
             >
               {item.label}
@@ -163,7 +163,7 @@ export function DuplicationWizard() {
           <PageCard className="p-5">
             <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
               <div>
-                <p className="text-xs uppercase tracking-[0.24em] text-orange-600">Preview</p>
+                <p className="text-xs uppercase tracking-[0.24em] text-treasury-700">Preview</p>
                 <h3 className="mt-2 text-2xl font-semibold text-slate-950">Review duplicated events and conflicts</h3>
               </div>
               <div className="w-full md:w-auto">
@@ -206,7 +206,7 @@ export function DuplicationWizard() {
       <ConfirmationModal
         open={confirmExecuteOpen}
         title="Execute financial year duplication?"
-        description="This will create draft events in the target year for all non-conflicting preview rows."
+        description="This will create processes in the target financial year for every row marked Create. Rows marked Conflict will be skipped."
         confirmLabel="Execute duplication"
         onConfirm={() => {
           if (!previewData) {

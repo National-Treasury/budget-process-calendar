@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CalendarPlus, Trash2 } from "lucide-react";
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import CrudPage from "../../components/crud/CrudPage";
 import SearchBar from "../../components/events/SearchBar";
@@ -9,20 +10,24 @@ import Button from "../../components/ui/Button";
 import PageCard from "../../components/ui/PageCard";
 import Select from "../../components/ui/Select";
 import Pagination from "../../components/ui/Pagination";
+import SortableHeader from "../../components/ui/SortableHeader";
 import { createEvent, deleteEvent, searchEvents, updateEvent } from "../../features/events/api";
+import type { EventSearchParams } from "../../features/events/api";
 import { listFinancialYears } from "../../features/financial-years/api";
-import { getNotificationPreferences } from "../../features/notification-preferences/api";
 import { listProcessOwners } from "../../features/process-owners/api";
 import { listProcessTypes } from "../../features/process-types/api";
 import { getStoredUser } from "../../lib/auth";
 import { getErrorMessage, hasRole } from "../../lib/utils";
 import type { CalendarEvent } from "../../types";
 
+type EventOrdering = NonNullable<EventSearchParams["ordering"]>;
+
 export default function UnallocatedEventsPage() {
   const queryClient = useQueryClient();
   const user = getStoredUser();
   const canEditEvents = hasRole(user?.role, ["SUPER_ADMIN", "PROCESS_ADMIN"]);
   const canDelete = hasRole(user?.role, ["SUPER_ADMIN", "PROCESS_ADMIN"]);
+  const canUsePastDates = hasRole(user?.role, ["SUPER_ADMIN"]);
 
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<CalendarEvent | null>(null);
@@ -31,15 +36,16 @@ export default function UnallocatedEventsPage() {
   const [financialYearFilter, setFinancialYearFilter] = useState("");
   const [processTypeFilter, setProcessTypeFilter] = useState("");
   const [processOwnerFilter, setProcessOwnerFilter] = useState("");
+  const [ordering, setOrdering] = useState<EventOrdering>("title");
   const [page, setPage] = useState(1);
   const deferredSearch = useDeferredValue(search);
 
   useEffect(() => {
     setPage(1);
-  }, [deferredSearch, statusFilter, financialYearFilter, processTypeFilter, processOwnerFilter]);
+  }, [deferredSearch, statusFilter, financialYearFilter, processTypeFilter, processOwnerFilter, ordering]);
 
   const eventsQuery = useQuery({
-    queryKey: ["events", "unallocated", deferredSearch, statusFilter, financialYearFilter, processTypeFilter, processOwnerFilter, page],
+    queryKey: ["events", "unallocated", deferredSearch, statusFilter, financialYearFilter, processTypeFilter, processOwnerFilter, ordering, page],
     queryFn: () =>
       searchEvents({
         q: deferredSearch || undefined,
@@ -48,7 +54,7 @@ export default function UnallocatedEventsPage() {
         process_type: processTypeFilter || undefined,
         process_owner: processOwnerFilter || undefined,
         is_unallocated: true,
-        ordering: "title",
+        ordering,
         page,
         page_size: 10,
       }),
@@ -57,17 +63,12 @@ export default function UnallocatedEventsPage() {
   const yearsQuery = useQuery({ queryKey: ["event-form", "financial-years"], queryFn: () => listFinancialYears({ page_size: 100 }) });
   const typesQuery = useQuery({ queryKey: ["event-form", "process-types"], queryFn: () => listProcessTypes({ page_size: 100 }) });
   const ownersQuery = useQuery({ queryKey: ["event-form", "process-owners"], queryFn: () => listProcessOwners({ page_size: 100 }) });
-  const notificationPreferencesQuery = useQuery({
-    queryKey: ["notification-preferences"],
-    queryFn: getNotificationPreferences,
-    enabled: canEditEvents,
-  });
 
   const mutation = useMutation({
     mutationFn: async (values: Parameters<typeof createEvent>[0]) => (editing ? updateEvent(editing.id, values) : createEvent(values)),
     meta: {
-      successMessage: "Unallocated event saved successfully.",
-      errorMessage: "Unable to save the unallocated event.",
+      successMessage: "Unknown dates process saved successfully.",
+      errorMessage: "Unable to save the unknown dates process.",
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["events"] });
@@ -79,8 +80,8 @@ export default function UnallocatedEventsPage() {
   const deleteMutation = useMutation({
     mutationFn: deleteEvent,
     meta: {
-      successMessage: "Unallocated event deleted successfully.",
-      errorMessage: "Unable to delete the unallocated event.",
+      successMessage: "Unknown dates process deleted successfully.",
+      errorMessage: "Unable to delete the unknown dates process.",
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["events"] });
@@ -105,19 +106,25 @@ export default function UnallocatedEventsPage() {
   const columns = useMemo(
     () => [
       {
-        header: "Event",
+        header: <SortableHeader label="Event" field="title" ordering={ordering} onChange={setOrdering} />,
         render: (row: CalendarEvent) => (
           <div>
             <p className="font-medium text-slate-900">{row.title}</p>
-            {row.unallocated_window ? <p className="text-xs font-medium text-orange-700">{row.unallocated_window}</p> : null}
+            {row.unallocated_window ? <p className="text-xs font-medium text-treasury-700">{row.unallocated_window}</p> : null}
             <p className="text-xs text-slate-500">{row.description || "No description"}</p>
           </div>
         ),
       },
-      { header: "Process Type", render: (row: CalendarEvent) => row.process_type_name },
-      { header: "Owner", render: (row: CalendarEvent) => row.process_owner_name },
       {
-        header: "Status",
+        header: <SortableHeader label="Process Type" field="process_type__name" ordering={ordering} onChange={setOrdering} />,
+        render: (row: CalendarEvent) => row.process_type_name,
+      },
+      {
+        header: <SortableHeader label="Owner" field="process_owner__name" ordering={ordering} onChange={setOrdering} />,
+        render: (row: CalendarEvent) => row.process_owner_name,
+      },
+      {
+        header: <SortableHeader label="Status" field="status" ordering={ordering} onChange={setOrdering} />,
         render: (row: CalendarEvent) => (
           <Badge tone={row.status === "active" ? "success" : row.status === "draft" ? "warning" : "neutral"}>{row.status}</Badge>
         ),
@@ -129,24 +136,30 @@ export default function UnallocatedEventsPage() {
             <div className="flex flex-wrap gap-2">
               <Button
                 variant="ghost"
+                className="h-9 w-9 !px-0 !py-0"
+                aria-label={`Schedule ${row.title}`}
+                title="Schedule"
                 onClick={() => {
                   mutation.reset();
                   setEditing(row);
                   setOpen(true);
                 }}
               >
-                Schedule
+                <CalendarPlus aria-hidden="true" className="h-4 w-4" />
               </Button>
               {canDelete ? (
                 <Button
                   variant="danger"
+                  className="h-9 w-9 !px-0 !py-0"
+                  aria-label={`Delete ${row.title}`}
+                  title="Delete"
                   onClick={() => {
                     if (window.confirm(`Delete ${row.title}?`)) {
                       void deleteMutation.mutateAsync(row.id);
                     }
                   }}
                 >
-                  Delete
+                  <Trash2 aria-hidden="true" className="h-4 w-4" />
                 </Button>
               ) : null}
             </div>
@@ -155,13 +168,13 @@ export default function UnallocatedEventsPage() {
           ),
       },
     ],
-    [canDelete, canEditEvents, deleteMutation, mutation],
+    [canDelete, canEditEvents, deleteMutation, mutation, ordering],
   );
 
   return (
     <AppShell>
       <CrudPage
-        title="Unallocated Events"
+        title="Unknown dates processes"
         description=""
         action={
           canEditEvents ? (
@@ -172,7 +185,7 @@ export default function UnallocatedEventsPage() {
                 setOpen(true);
               }}
             >
-              Add unallocated event
+              Add unknown dates process
             </Button>
           ) : undefined
         }
@@ -241,10 +254,10 @@ export default function UnallocatedEventsPage() {
         data={events}
         rowKey={(row) => row.id}
         columns={columns}
-        emptyTitle="No unallocated events"
-        emptyDescription="Create an unallocated event when milestones are known but scheduling dates are still pending."
+        emptyTitle="No unknown dates processes"
+        emptyDescription="Create an unknown dates process when milestones are known but scheduling dates are still pending."
         modalOpen={open}
-        modalTitle={editing ? "Schedule unallocated event" : "Create unallocated event"}
+        modalTitle={editing ? "Schedule unknown dates process" : "Create unknown dates process"}
         modalDescription="You can save this without dates, then schedule it later once dates are confirmed."
         onCloseModal={() => {
           mutation.reset();
@@ -261,6 +274,7 @@ export default function UnallocatedEventsPage() {
                 ? {
                     title: editing.title,
                     description: editing.description,
+                    process_category: editing.process_category,
                     start_date: editing.start_date ?? "",
                     end_date: editing.end_date,
                     is_unallocated: editing.is_unallocated,
@@ -271,12 +285,12 @@ export default function UnallocatedEventsPage() {
                     process_type: editing.process_type,
                     process_owner: editing.process_owner,
                     reminder_days: editing.reminder_days,
-                    reminder_priority: editing.reminder_priority,
                     status: editing.status,
                   }
                 : {
                     title: "",
                     description: "",
+                    process_category: "internal",
                     start_date: "",
                     end_date: null,
                     is_unallocated: true,
@@ -286,13 +300,13 @@ export default function UnallocatedEventsPage() {
                     financial_year: Number(financialYearFilter || yearOptions[0]?.value || 0),
                     process_type: 0,
                     process_owner: 0,
-                    reminder_days: notificationPreferencesQuery.data?.reminder_days_default ?? 3,
-                    reminder_priority: "standard",
+                    reminder_days: 3,
                     status: "draft",
                   }
             }
             isSubmitting={mutation.isPending}
-            submitError={mutation.isError ? getErrorMessage(mutation.error, "Unable to save the unallocated event.") : undefined}
+            submitError={mutation.isError ? getErrorMessage(mutation.error, "Unable to save the unknown dates process.") : undefined}
+            allowPastDates={canUsePastDates}
             onCancel={() => {
               mutation.reset();
               setOpen(false);

@@ -7,7 +7,8 @@ export interface CalendarFilterValues {
   financial_year: string;
   process_type: string;
   process_owner: string;
-  status: string;
+  process_category: string;
+  summary_item: string;
 }
 
 export default function CalendarFilterPanel({
@@ -15,6 +16,14 @@ export default function CalendarFilterPanel({
   financialYears,
   processTypes,
   processOwners,
+  showProcessOwner = true,
+  showProcessCategory = true,
+  financialYearNote,
+  processCategoryOptions = [
+    { label: "External", value: "external" },
+    { label: "Internal", value: "internal" },
+  ],
+  processCategoryDisabled = false,
   onChange,
   onReset,
 }: {
@@ -22,18 +31,28 @@ export default function CalendarFilterPanel({
   financialYears: SelectOption[];
   processTypes: SelectOption[];
   processOwners: SelectOption[];
+  showProcessOwner?: boolean;
+  showProcessCategory?: boolean;
+  financialYearNote?: string;
+  processCategoryOptions?: SelectOption[];
+  processCategoryDisabled?: boolean;
   onChange: (name: keyof CalendarFilterValues, value: string) => void;
   onReset: () => void;
 }) {
   return (
-    <PageCard className="grid gap-4 md:grid-cols-5">
-      <Select
-        label="Financial year"
-        placeholder="All financial years"
-        options={financialYears}
-        value={values.financial_year}
-        onChange={(event) => onChange("financial_year", event.target.value)}
-      />
+    <PageCard className="grid gap-4 md:grid-cols-3 xl:grid-cols-6">
+      <div>
+        <Select
+          label="Financial year"
+          placeholder="All financial years"
+          options={financialYears}
+          value={values.financial_year}
+          onChange={(event) => onChange("financial_year", event.target.value)}
+        />
+        {financialYearNote ? (
+          <p className="mt-2 text-xs font-medium leading-5 text-slate-500">{financialYearNote}</p>
+        ) : null}
+      </div>
       <Select
         label="Process type"
         placeholder="All process types"
@@ -41,26 +60,36 @@ export default function CalendarFilterPanel({
         value={values.process_type}
         onChange={(event) => onChange("process_type", event.target.value)}
       />
+      {showProcessOwner ? (
+        <Select
+          label="Process owner"
+          placeholder="All process owners"
+          options={processOwners}
+          value={values.process_owner}
+          onChange={(event) => onChange("process_owner", event.target.value)}
+        />
+      ) : null}
+      {showProcessCategory ? (
+        <Select
+          label="Process category"
+          placeholder="All categories"
+          options={processCategoryOptions}
+          value={values.process_category}
+          disabled={processCategoryDisabled}
+          onChange={(event) => onChange("process_category", event.target.value)}
+        />
+      ) : null}
       <Select
-        label="Process owner"
-        placeholder="All process owners"
-        options={processOwners}
-        value={values.process_owner}
-        onChange={(event) => onChange("process_owner", event.target.value)}
-      />
-      <Select
-        label="Status"
-        placeholder="All statuses"
+        label="Summary items"
+        placeholder="All items"
         options={[
-          { label: "Draft", value: "draft" },
-          { label: "Active", value: "active" },
-          { label: "Completed", value: "completed" },
-          { label: "Cancelled", value: "cancelled" },
+          { label: "Summary only", value: "true" },
+          { label: "Exclude summary", value: "false" },
         ]}
-        value={values.status}
-        onChange={(event) => onChange("status", event.target.value)}
+        value={values.summary_item}
+        onChange={(event) => onChange("summary_item", event.target.value)}
       />
-      <div className="flex items-end">
+      <div className="flex items-start md:pt-[2.15rem]">
         <Button variant="ghost" className="w-full" onClick={onReset}>
           Reset filters
         </Button>

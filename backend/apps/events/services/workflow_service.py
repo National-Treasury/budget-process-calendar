@@ -10,6 +10,7 @@ class WorkflowValidationError(ValueError):
 
 class WorkflowService:
     ADMIN_OVERRIDE_ROLES = {"SUPER_ADMIN", "CALENDAR_ADMIN"}
+    PAST_DATE_OVERRIDE_ROLES = {"SUPER_ADMIN"}
     ALLOWED_TRANSITIONS = {
         "draft": {"active", "cancelled"},
         "active": {"completed", "cancelled"},
@@ -50,16 +51,18 @@ class WorkflowService:
         """
         # Saturday = 5, Sunday = 6
         if dt.weekday() >= 5:
-            raise WorkflowValidationError(f"Events cannot be scheduled on weekends ({dt.strftime('%A')}).")
+            raise WorkflowValidationError(f"Processes cannot be scheduled on weekends ({dt.strftime('%A')}).")
         
         if Holiday.objects.filter(date=dt, is_public_holiday=True).exists():
             holiday = Holiday.objects.get(date=dt, is_public_holiday=True)
-            raise WorkflowValidationError(f"Events cannot be scheduled on a public holiday ({holiday.name}).")
+            raise WorkflowValidationError(f"Processes cannot be scheduled on a public holiday ({holiday.name}).")
 
     @classmethod
-    def validate_not_past_date(cls, dt):
+    def validate_not_past_date(cls, dt, actor=None):
+        if actor and getattr(actor, "role", None) in cls.PAST_DATE_OVERRIDE_ROLES:
+            return
         if dt < timezone.localdate():
-            raise WorkflowValidationError("Events cannot be scheduled in the past.")
+            raise WorkflowValidationError("Processes cannot be scheduled in the past.")
 
     @classmethod
     def apply_status_transition(cls, event: CalendarEvent, new_status: str, actor):

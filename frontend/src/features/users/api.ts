@@ -1,4 +1,4 @@
-import api, { type ApiEnvelope, type PaginatedResponse } from "../../lib/api";
+import api, { publicApi, type ApiEnvelope, type PaginatedResponse } from "../../lib/api";
 import type { AuthUser, Role } from "../../types";
 
 export interface UserCreatePayload {
@@ -16,6 +16,8 @@ export interface UserInviteResponse {
   password_email_sent: boolean;
 }
 
+export type ContactUser = Pick<AuthUser, "id" | "email" | "first_name" | "last_name">;
+
 export interface ListUsersParams {
   q?: string;
   role?: Role;
@@ -26,6 +28,11 @@ export interface ListUsersParams {
 
 export async function listUsers(params?: ListUsersParams) {
   const response = await api.get<ApiEnvelope<PaginatedResponse<AuthUser>>>("/api/v1/auth/users", { params });
+  return response.data.data;
+}
+
+export async function listContactUsers() {
+  const response = await publicApi.get<ApiEnvelope<ContactUser[]>>("/api/v1/auth/contact-users");
   return response.data.data;
 }
 

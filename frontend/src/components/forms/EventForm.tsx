@@ -15,6 +15,7 @@ interface EventFormProps extends BaseEntityFormProps<CalendarEventPayload> {
   financialYearOptions: SelectOption[];
   processTypeOptions: SelectOption[];
   processOwnerOptions: SelectOption[];
+  allowPastDates?: boolean;
 }
 
 function getLocalIsoDate(input = new Date()): string {
@@ -22,6 +23,23 @@ function getLocalIsoDate(input = new Date()): string {
   const month = String(input.getMonth() + 1).padStart(2, "0");
   const day = String(input.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
+}
+
+function getNextWeekdayIso(input = new Date()): string {
+  const date = new Date(input);
+  date.setHours(0, 0, 0, 0);
+  while (date.getDay() === 0 || date.getDay() === 6) {
+    date.setDate(date.getDate() + 1);
+  }
+  return getLocalIsoDate(date);
+}
+
+function isWeekendIso(value?: string | null): boolean {
+  if (!value) {
+    return false;
+  }
+  const date = new Date(`${value}T00:00:00`);
+  return date.getDay() === 0 || date.getDay() === 6;
 }
 
 export default function EventForm({
@@ -33,13 +51,13 @@ export default function EventForm({
   onCancel,
   isSubmitting,
   submitError,
+  allowPastDates = false,
 }: EventFormProps) {
-  const todayIso = getLocalIsoDate();
+  const minimumProcessDateIso = getNextWeekdayIso();
   const {
     register,
     handleSubmit,
     reset,
-    setValue,
     watch,
     formState: { errors },
   } = useForm<EventFormValues>({
@@ -58,7 +76,6 @@ export default function EventForm({
       process_type: 0,
       process_owner: 0,
       reminder_days: 0,
-      reminder_priority: "standard",
       status: "active",
     },
   });
@@ -78,14 +95,12 @@ export default function EventForm({
       process_type: initialValues?.process_type ?? 0,
       process_owner: initialValues?.process_owner ?? 0,
       reminder_days: initialValues?.reminder_days ?? 0,
-      reminder_priority: initialValues?.reminder_priority ?? "standard",
       status: initialValues?.status ?? "active",
     });
   }, [initialValues, reset]);
 
   const isUnallocated = watch("is_unallocated");
   const selectedStartDate = watch("start_date");
-  const isCriticalReminder = watch("reminder_priority") === "critical";
 
   return (
     <form
@@ -93,6 +108,7 @@ export default function EventForm({
       onSubmit={handleSubmit(async (values) =>
         onSubmit({
           ...values,
+          all_day: true,
           start_date: values.is_unallocated ? null : values.start_date || null,
           end_date: values.is_unallocated ? null : values.end_date || null,
           unallocated_window: values.is_unallocated ? values.unallocated_window || "" : "",
@@ -106,11 +122,11 @@ export default function EventForm({
         <Textarea label="Description" error={errors.description?.message} {...register("description")} />
       </div>
       <div className="md:col-span-2">
-        <Checkbox label="Mark as unallocated event (no date assigned yet)" {...register("is_unallocated")} />
+        <Checkbox label="Mark as unknown dates process (no date assigned yet)" {...register("is_unallocated")} />
       </div>
       {isUnallocated ? (
         <div className="md:col-span-2">
-          <Input label="Unallocated window" placeholder="Late July" error={errors.unallocated_window?.message} {...register("unallocated_window")} />
+          <Input label="Unknown date window" placeholder="Late July" error={errors.unallocated_window?.message} {...register("unallocated_window")} />
         </div>
       ) : null}
       <div className="md:col-span-2">
@@ -120,15 +136,15 @@ export default function EventForm({
         label="Start date"
         type="date"
         disabled={isUnallocated}
-        min={todayIso}
-        error={errors.start_date?.message}
+        min={allowPastDates ? undefined : minimumProcessDateIso}
+        error={errors.start_date?.message ?? (isWeekendIso(selectedStartDate) ? "Processes cannot be scheduled on weekends." : undefined)}
         {...register("start_date")}
       />
       <Input
         label="End date"
         type="date"
         disabled={isUnallocated}
-        min={selectedStartDate && selectedStartDate > todayIso ? selectedStartDate : todayIso}
+        min={allowPastDates ? selectedStartDate || undefined : selectedStartDate && selectedStartDate > minimumProcessDateIso ? selectedStartDate : minimumProcessDateIso}
         error={errors.end_date?.message}
         {...register("end_date")}
       />
@@ -163,33 +179,6 @@ export default function EventForm({
         {...register("process_category")}
       />
       <Input label="Reminder days" type="number" min={0} error={errors.reminder_days?.message} {...register("reminder_days")} />
-      <div className="md:col-span-2">
-        <Checkbox
-          label="Mark this event as critical reminder"
-          hint="Critical reminders are sent immediately. Standard reminders are bundled into digest windows."
-          checked={isCriticalReminder}
-          onChange={(event) =>
-            setValue("reminder_priority", event.target.checked ? "critical" : "standard", {
-              shouldDirty: true,
-              shouldValidate: true,
-            })
-          }
-        />
-      </div>
-      <Select
-        label="Status"
-        options={[
-          { label: "Draft", value: "draft" },
-          { label: "Active", value: "active" },
-          { label: "Completed", value: "completed" },
-          { label: "Cancelled", value: "cancelled" },
-        ]}
-        error={errors.status?.message}
-        {...register("status")}
-      />
-      <div className="md:col-span-2">
-        <Checkbox label="Treat this as an all-day milestone" {...register("all_day")} />
-      </div>
       {submitError ? (
         <div className="md:col-span-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{submitError}</div>
       ) : null}

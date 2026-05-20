@@ -85,7 +85,7 @@ def saved_view_delete(request, pk: int):
 @api_view(["PATCH"])
 @permission_classes([IsEditorOrAbove])
 def move_event(request, pk: int):
-    serializer = EventMoveRequestSerializer(data=request.data)
+    serializer = EventMoveRequestSerializer(data=request.data, context={"request": request})
     serializer.is_valid(raise_exception=True)
 
     event = get_object_or_404(
@@ -170,7 +170,7 @@ def inline_edit_event(request, pk: int):
         pk=pk,
     )
     ensure_process_admin_can_access_process_type(request.user, event.process_type_id)
-    serializer = EventInlineUpdateSerializer(instance=event, data=request.data, partial=True)
+    serializer = EventInlineUpdateSerializer(instance=event, data=request.data, partial=True, context={"request": request})
     serializer.is_valid(raise_exception=True)
 
     previous_status = event.status

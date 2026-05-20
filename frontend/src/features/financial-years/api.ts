@@ -15,6 +15,8 @@ export interface DuplicationPreviewItem {
   mapped_start_date: string | null;
   source_end_date: string | null;
   mapped_end_date: string | null;
+  is_unallocated: boolean;
+  unallocated_window: string;
   process_owner_name: string;
   process_type_name: string;
   action: "create" | "conflict";

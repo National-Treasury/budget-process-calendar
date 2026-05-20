@@ -41,6 +41,7 @@ class EventSearchQuerySerializer(serializers.Serializer):
     financial_year = serializers.IntegerField(required=False, min_value=1)
     process_type = serializers.IntegerField(required=False, min_value=1)
     process_owner = serializers.IntegerField(required=False, min_value=1)
+    process_category = serializers.ChoiceField(choices=CalendarEvent.PROCESS_CATEGORY_CHOICES, required=False)
     status = serializers.ChoiceField(choices=CalendarEvent.STATUS_CHOICES, required=False)
     statuses = serializers.CharField(required=False, allow_blank=False)
     start_date_after = serializers.DateField(required=False)
@@ -49,6 +50,7 @@ class EventSearchQuerySerializer(serializers.Serializer):
     end_date_before = serializers.DateField(required=False)
     all_day = serializers.BooleanField(required=False, allow_null=True)
     is_unallocated = serializers.BooleanField(required=False, allow_null=True)
+    unallocated_month = serializers.IntegerField(required=False, min_value=1, max_value=12)
     summary_item = serializers.BooleanField(required=False, allow_null=True)
     ordering = serializers.ChoiceField(
         choices=[
@@ -123,8 +125,10 @@ class EventMoveRequestSerializer(serializers.Serializer):
     start_date = serializers.DateField()
 
     def validate_start_date(self, value):
+        request = self.context.get("request")
+        actor = getattr(request, "user", None)
         try:
-            WorkflowService.validate_not_past_date(value)
+            WorkflowService.validate_not_past_date(value, actor=actor)
         except ValueError as error:
             raise serializers.ValidationError(str(error))
         return value
@@ -182,12 +186,16 @@ class EventInlineUpdateSerializer(serializers.Serializer):
 
         if start_date and (not instance or start_date != instance.start_date):
             try:
-                WorkflowService.validate_not_past_date(start_date)
+                request = self.context.get("request")
+                actor = getattr(request, "user", None)
+                WorkflowService.validate_not_past_date(start_date, actor=actor)
             except ValueError as error:
                 raise serializers.ValidationError({"start_date": str(error)})
         if end_date and (not instance or end_date != instance.end_date):
             try:
-                WorkflowService.validate_not_past_date(end_date)
+                request = self.context.get("request")
+                actor = getattr(request, "user", None)
+                WorkflowService.validate_not_past_date(end_date, actor=actor)
             except ValueError as error:
                 raise serializers.ValidationError({"end_date": str(error)})
 

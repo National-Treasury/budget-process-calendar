@@ -17,6 +17,7 @@ class ReportFilterSerializer(serializers.Serializer):
     process_type = serializers.IntegerField(required=False, min_value=1)
     process_owner = serializers.IntegerField(required=False, min_value=1)
     status = serializers.ChoiceField(choices=["draft", "active", "completed", "cancelled"], required=False)
+    process_category = serializers.ChoiceField(choices=["internal", "external"], required=False)
     statuses = serializers.CharField(required=False, allow_blank=False)
     start_date_after = serializers.DateField(required=False)
     start_date_before = serializers.DateField(required=False)
@@ -112,6 +113,26 @@ class EventExportXlsxView(ReportsBaseView):
             content=xlsx_content,
             filename="events-export.xlsx",
             content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+
+
+class EventExportPdfView(ReportsBaseView):
+    permission_classes = [IsEditorOrAbove]
+
+    def get(self, request):
+        filters = self._validated_filters(request)
+        queryset = ReportServiceInstance.filtered_events(filters=filters)
+        rows = ReportServiceInstance.event_report_rows(queryset)
+        pdf_content = ExportServiceInstance.to_pdf(
+            title="Budget Process Calendar Report",
+            headers=ReportServiceInstance.PDF_EXPORT_HEADERS,
+            rows=rows,
+        )
+        self._audit_export(user=request.user, export_type="events_pdf", row_count=len(rows), filters=filters)
+        return self._download_response(
+            content=pdf_content,
+            filename="events-export.pdf",
+            content_type="application/pdf",
         )
 
 

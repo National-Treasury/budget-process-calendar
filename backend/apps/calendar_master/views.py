@@ -37,6 +37,7 @@ class AdminWriteMixin:
 class FinancialYearViewSet(AdminWriteMixin, viewsets.ModelViewSet):
     queryset = FinancialYear.objects.all()
     serializer_class = FinancialYearSerializer
+    ordering_fields = ["name", "start_date", "end_date", "is_active", "is_locked", "is_archived", "created_at", "updated_at"]
 
     def perform_update(self, serializer):
         if serializer.instance.is_locked or serializer.instance.is_archived:
@@ -52,6 +53,7 @@ class FinancialYearViewSet(AdminWriteMixin, viewsets.ModelViewSet):
 class ProcessTypeViewSet(AdminWriteMixin, viewsets.ModelViewSet):
     queryset = ProcessType.objects.all()
     serializer_class = ProcessTypeSerializer
+    ordering_fields = ["name", "description", "color", "is_active", "created_at", "updated_at"]
 
     def get_queryset(self):
         queryset = super().get_queryset()
@@ -79,6 +81,7 @@ class ProcessTypeViewSet(AdminWriteMixin, viewsets.ModelViewSet):
 class ProcessOwnerViewSet(AdminWriteMixin, viewsets.ModelViewSet):
     queryset = ProcessOwner.objects.prefetch_related("process_types").all()
     serializer_class = ProcessOwnerSerializer
+    ordering_fields = ["name", "cd", "division", "is_active", "created_at", "updated_at"]
 
     def get_queryset(self):
         queryset = super().get_queryset()
@@ -90,6 +93,7 @@ class ProcessOwnerViewSet(AdminWriteMixin, viewsets.ModelViewSet):
 class HolidayViewSet(AdminWriteMixin, viewsets.ModelViewSet):
     queryset = Holiday.objects.select_related("financial_year").all()
     serializer_class = HolidaySerializer
+    ordering_fields = ["name", "date", "observed_date", "financial_year__name", "is_public_holiday", "created_at", "updated_at"]
 
     def perform_create(self, serializer):
         observed_date = calculate_observed_date(

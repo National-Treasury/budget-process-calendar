@@ -32,7 +32,8 @@ def get_calendar_event_queryset(
     process_type_id: int | None = None,
     process_type_ids: set[int] | None = None,
     process_owner_id: int | None = None,
-    status: str | None = None,
+    process_category: str | None = None,
+    summary_item: bool | None = None,
 ) -> QuerySet[CalendarEvent]:
     queryset = CalendarEvent.objects.select_related(
         "financial_year",
@@ -52,8 +53,10 @@ def get_calendar_event_queryset(
         queryset = queryset.filter(process_type_id__in=process_type_ids)
     if process_owner_id:
         queryset = queryset.filter(process_owner_id=process_owner_id)
-    if status:
-        queryset = queryset.filter(status=status)
+    if process_category:
+        queryset = queryset.filter(process_category=process_category)
+    if summary_item is not None:
+        queryset = queryset.filter(summary_item=summary_item)
     return queryset
 
 
@@ -72,7 +75,8 @@ def build_day_buckets(
     process_type_id: int | None = None,
     process_type_ids: set[int] | None = None,
     process_owner_id: int | None = None,
-    status: str | None = None,
+    process_category: str | None = None,
+    summary_item: bool | None = None,
 ) -> list[DayBucket]:
     events = get_calendar_event_queryset(
         start_date,
@@ -81,7 +85,8 @@ def build_day_buckets(
         process_type_id=process_type_id,
         process_type_ids=process_type_ids,
         process_owner_id=process_owner_id,
-        status=status,
+        process_category=process_category,
+        summary_item=summary_item,
     )
     holidays = get_holidays_for_range(start_date, end_date)
 
@@ -92,20 +97,38 @@ def build_day_buckets(
             event_map[event_date].append(event)
 
     holiday_map: dict[date, list[HolidaySummary]] = defaultdict(list)
+    from dataclasses import replace
+
+    # Pre-calculate observed dates mapping to format manual entries if they exist
+    observed_dates_map = {}
     for holiday in holidays:
+        if holiday.observed_date and holiday.observed_date != holiday.date:
+            observed_dates_map[holiday.observed_date] = holiday
+
+    for holiday in holidays:
+        # Check if this literal holiday is actually a manually added observed holiday
+        is_manual_observed = holiday.date in observed_dates_map and holiday.id != observed_dates_map[holiday.date].id
+        
+        name = holiday.name
+        if is_manual_observed:
+            original_holiday = observed_dates_map[holiday.date]
+            name = f"Public holiday (due to {original_holiday.name} falling on Sunday)"
+
         # Always map the holiday to its literal date
-        holiday_map[holiday.date].append(holiday)
+        holiday_map[holiday.date].append(replace(holiday, name=name))
         
         # Determine if we should also dynamically append an observed projection
         if holiday.observed_date and holiday.observed_date != holiday.date:
-            from dataclasses import replace
-            
             # Check if the user manually defined a holiday on this observed date already
             # to prevent showing both "X (Observed)" and "Public Holiday (Observed)"
-            manual_exists = any(h.date == holiday.observed_date for h in holidays)
+            manual_exists = any(h.date == holiday.observed_date and h.id != holiday.id for h in holidays)
             if not manual_exists:
                 holiday_map[holiday.observed_date].append(
-                    replace(holiday, date=holiday.observed_date)
+                    replace(
+                        holiday,
+                        name=f"Public holiday (due to {holiday.name} falling on Sunday)",
+                        date=holiday.observed_date,
+                    )
                 )
 
     buckets: list[DayBucket] = []
@@ -128,7 +151,8 @@ def get_monthly_calendar(
     process_type_id: int | None = None,
     process_type_ids: set[int] | None = None,
     process_owner_id: int | None = None,
-    status: str | None = None,
+    process_category: str | None = None,
+    summary_item: bool | None = None,
 ) -> dict:
     start_date, end_date = get_month_bounds(year, month)
     days = build_day_buckets(
@@ -138,7 +162,8 @@ def get_monthly_calendar(
         process_type_id=process_type_id,
         process_type_ids=process_type_ids,
         process_owner_id=process_owner_id,
-        status=status,
+        process_category=process_category,
+        summary_item=summary_item,
     )
     return {"year": year, "month": month, "days": days}
 
@@ -149,7 +174,8 @@ def get_annual_calendar(
     process_type_id: int | None = None,
     process_type_ids: set[int] | None = None,
     process_owner_id: int | None = None,
-    status: str | None = None,
+    process_category: str | None = None,
+    summary_item: bool | None = None,
 ) -> dict:
     financial_year = FinancialYear.objects.get(pk=financial_year_id)
     months = []
@@ -169,7 +195,8 @@ def get_annual_calendar(
                     process_type_id=process_type_id,
                     process_type_ids=process_type_ids,
                     process_owner_id=process_owner_id,
-                    status=status,
+                    process_category=process_category,
+                    summary_item=summary_item,
                 ),
             }
         )

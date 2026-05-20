@@ -12,6 +12,7 @@ interface OutlookCalendarGridProps {
   onSelectEvent: (event: CalendarEventSummary) => void;
   canDrag?: boolean;
   canCreateMilestone?: boolean;
+  canUsePastDates?: boolean;
   isMoving?: boolean;
   onMoveEvent?: (event: CalendarEventSummary, targetDate: string) => Promise<void>;
 }
@@ -23,6 +24,7 @@ export default function OutlookCalendarGrid({
   onSelectEvent,
   canDrag = false,
   canCreateMilestone = false,
+  canUsePastDates = false,
   isMoving = false,
   onMoveEvent,
 }: OutlookCalendarGridProps) {
@@ -73,11 +75,10 @@ export default function OutlookCalendarGrid({
               className={cn(
                 "group relative min-h-[120px] p-2 transition-colors hover:bg-slate-50/50",
                 isNotCurrentMonth && "bg-slate-50/30 text-slate-400",
-                isHoliday && !isNotCurrentMonth && "bg-[#8c1603]/5",
-                isDropTarget && "bg-orange-50/80 ring-1 ring-inset ring-orange-300"
+                isDropTarget && "bg-treasury-50/80 ring-1 ring-inset ring-treasury-300"
               )}
               onDragOver={(event) => {
-                if (!canDrag || !onMoveEvent || !draggingEvent || isMoving || isPastCell) {
+                if (!canDrag || !onMoveEvent || !draggingEvent || isMoving || (!canUsePastDates && isPastCell)) {
                   return;
                 }
                 event.preventDefault();
@@ -90,7 +91,7 @@ export default function OutlookCalendarGrid({
               }}
               onDrop={async (event) => {
                 event.preventDefault();
-                if (!cell.data || !draggingEvent || !canDrag || !onMoveEvent || isMoving || isPastCell) {
+                if (!cell.data || !draggingEvent || !canDrag || !onMoveEvent || isMoving || (!canUsePastDates && isPastCell)) {
                   setDropDate(null);
                   return;
                 }
@@ -106,18 +107,18 @@ export default function OutlookCalendarGrid({
                   className={cn(
                     "flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold transition-colors",
                     isToday
-                      ? "bg-orange-600 text-white shadow-sm"
-                      : (isHoliday ? "text-[#8c1603] bg-[#8c1603]/10 group-hover:text-[#6a1002]" : "text-slate-600 group-hover:text-orange-600")
+                      ? "bg-[#8C1603] text-white shadow-sm"
+                      : (isHoliday ? "text-[#8c1603] group-hover:text-[#6a1002]" : "text-slate-600 group-hover:text-treasury-700")
                   )}
                 >
                   {cell.dayNumber}
                 </span>
 
-                {canCreateMilestone && !isPastCell ? (
+                {canCreateMilestone && (canUsePastDates || !isPastCell) ? (
                   <button
                     type="button"
                     onClick={() => onSelectEvent({ start_date: cell.data?.date || "" } as any)}
-                    className="opacity-0 group-hover:opacity-100 flex h-7 w-7 items-center justify-center rounded-lg bg-slate-900/10 text-slate-400 hover:bg-orange-600 hover:text-white transition-all transform hover:scale-110 active:scale-95"
+                    className="opacity-0 group-hover:opacity-100 flex h-7 w-7 items-center justify-center rounded-lg bg-slate-900/10 text-slate-400 hover:bg-[#8C1603] hover:text-white transition-all transform hover:scale-110 active:scale-95"
                     title="Add milestone"
                   >
                     <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -126,7 +127,7 @@ export default function OutlookCalendarGrid({
                   </button>
                 ) : null}
                 
-                <div className="flex gap-1">
+                <div className="absolute left-1/2 top-2 max-w-[70%] -translate-x-1/2">
                   {cell.data.holidays.map((holiday) => (
                     <HolidayBadge key={holiday.id} holiday={holiday} compact />
                   ))}

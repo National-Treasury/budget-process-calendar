@@ -7,6 +7,7 @@ export interface ReportFilters {
   process_type?: string;
   process_owner?: string;
   status?: string;
+  process_category?: string;
   start_date_after?: string;
   start_date_before?: string;
   summary_item?: boolean;
@@ -39,6 +40,10 @@ export async function exportEventsCsv(params?: ReportFilters) {
 
 export async function exportEventsXlsx(params?: ReportFilters) {
   await exportBlob("/api/v1/reports/events/export.xlsx", "events-export.xlsx", params);
+}
+
+export async function exportEventsPdf(params?: ReportFilters) {
+  await exportBlob("/api/v1/reports/events/export.pdf", "events-export.pdf", params);
 }
 
 export async function exportUpcomingCsv(params?: ReportFilters) {

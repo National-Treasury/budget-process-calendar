@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Pencil, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import AppShell from "../../components/layout/AppShell";
 import Badge from "../../components/ui/Badge";
@@ -6,6 +7,7 @@ import Button from "../../components/ui/Button";
 import PageCard from "../../components/ui/PageCard";
 import CrudPage from "../../components/crud/CrudPage";
 import ProcessTypeForm from "../../components/forms/ProcessTypeForm";
+import SortableHeader from "../../components/ui/SortableHeader";
 import {
   createProcessType,
   deleteProcessType,
@@ -16,13 +18,27 @@ import { getStoredUser } from "../../lib/auth";
 import { getErrorMessage, hasRole } from "../../lib/utils";
 import type { ProcessType } from "../../types";
 
+type ProcessTypeOrdering =
+  | "name"
+  | "-name"
+  | "color"
+  | "-color"
+  | "description"
+  | "-description"
+  | "is_active"
+  | "-is_active";
+
 export default function ProcessTypesPage() {
   const queryClient = useQueryClient();
   const user = getStoredUser();
   const canManage = hasRole(user?.role, ["SUPER_ADMIN", "CALENDAR_ADMIN", "PROCESS_ADMIN"]);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<ProcessType | null>(null);
-  const query = useQuery({ queryKey: ["process-types"], queryFn: () => listProcessTypes() });
+  const [ordering, setOrdering] = useState<ProcessTypeOrdering>("name");
+  const query = useQuery({
+    queryKey: ["process-types", ordering],
+    queryFn: () => listProcessTypes({ ordering }),
+  });
   const mutation = useMutation({
     mutationFn: async (values: Parameters<typeof createProcessType>[0]) => (editing ? updateProcessType(editing.id, values) : createProcessType(values)),
     meta: {
@@ -48,9 +64,12 @@ export default function ProcessTypesPage() {
 
   const columns = useMemo(
     () => [
-      { header: "Name", render: (row: ProcessType) => <span className="font-medium text-slate-900">{row.name}</span> },
       {
-        header: "Color",
+        header: <SortableHeader label="Name" field="name" ordering={ordering} onChange={setOrdering} />,
+        render: (row: ProcessType) => <span className="font-medium text-slate-900">{row.name}</span>,
+      },
+      {
+        header: <SortableHeader label="Color" field="color" ordering={ordering} onChange={setOrdering} />,
         render: (row: ProcessType) => (
           <div className="flex items-center gap-2">
             <div className="h-6 w-6 rounded-full border border-slate-200" style={{ backgroundColor: row.color }} />
@@ -58,9 +77,9 @@ export default function ProcessTypesPage() {
           </div>
         ),
       },
-      { header: "Description", render: (row: ProcessType) => row.description || "-" },
+      { header: <SortableHeader label="Description" field="description" ordering={ordering} onChange={setOrdering} />, render: (row: ProcessType) => row.description || "-" },
       {
-        header: "Status",
+        header: <SortableHeader label="Status" field="is_active" ordering={ordering} onChange={setOrdering} />,
         render: (row: ProcessType) => <Badge tone={row.is_active ? "success" : "neutral"}>{row.is_active ? "Active" : "Inactive"}</Badge>,
       },
       {
@@ -70,23 +89,29 @@ export default function ProcessTypesPage() {
             <div className="flex gap-2">
               <Button
                 variant="ghost"
+                className="h-9 w-9 !px-0 !py-0"
+                aria-label={`Edit ${row.name}`}
+                title="Edit"
                 onClick={() => {
                   mutation.reset();
                   setEditing(row);
                   setOpen(true);
                 }}
               >
-                Edit
+                <Pencil aria-hidden="true" className="h-4 w-4" />
               </Button>
               <Button
                 variant="danger"
+                className="h-9 w-9 !px-0 !py-0"
+                aria-label={`Delete ${row.name}`}
+                title="Delete"
                 onClick={() => {
                   if (window.confirm(`Delete ${row.name}?`)) {
                     void deleteMutation.mutateAsync(row.id);
                   }
                 }}
               >
-                Delete
+                <Trash2 aria-hidden="true" className="h-4 w-4" />
               </Button>
             </div>
           ) : (
@@ -94,7 +119,7 @@ export default function ProcessTypesPage() {
           ),
       },
     ],
-    [canManage, deleteMutation, mutation],
+    [canManage, deleteMutation, mutation, ordering],
   );
 
   return (

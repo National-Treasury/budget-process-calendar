@@ -28,6 +28,8 @@ class CalendarEventWriteSerializer(serializers.ModelSerializer):
         from apps.events.services.workflow_service import WorkflowService
 
         instance = getattr(self, "instance", None)
+        request = self.context.get("request")
+        actor = getattr(request, "user", None)
         if attrs.get("is_unallocated") is True and self.instance:
             attrs.setdefault("start_date", None)
             attrs.setdefault("end_date", None)
@@ -52,7 +54,7 @@ class CalendarEventWriteSerializer(serializers.ModelSerializer):
         if start_date:
             try:
                 if not instance or start_date != instance.start_date:
-                    WorkflowService.validate_not_past_date(start_date)
+                    WorkflowService.validate_not_past_date(start_date, actor=actor)
                 WorkflowService.validate_workday(start_date)
             except ValueError as e:
                 raise serializers.ValidationError({"start_date": str(e)})
@@ -60,7 +62,7 @@ class CalendarEventWriteSerializer(serializers.ModelSerializer):
         if end_date:
             try:
                 if not instance or end_date != instance.end_date:
-                    WorkflowService.validate_not_past_date(end_date)
+                    WorkflowService.validate_not_past_date(end_date, actor=actor)
             except ValueError as e:
                 raise serializers.ValidationError({"end_date": str(e)})
 

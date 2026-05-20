@@ -5,7 +5,6 @@ import SuperAdminRoute from "./SuperAdminRoute";
 import LoginPage from "../pages/auth/LoginPage";
 import ChangePasswordPage from "../pages/auth/ChangePasswordPage";
 import ForgotPasswordPage from "../pages/auth/ForgotPasswordPage";
-import DashboardPage from "../pages/dashboard/DashboardPage";
 import EventsPage from "../pages/events/EventsPage";
 import UnallocatedEventsPage from "../pages/events/UnallocatedEventsPage";
 import BulkUploadPage from "../pages/events/BulkUploadPage";
@@ -14,13 +13,18 @@ import HolidaysPage from "../pages/holidays/HolidaysPage";
 import ProcessOwnersPage from "../pages/process-owners/ProcessOwnersPage";
 import ProcessTypesPage from "../pages/process-types/ProcessTypesPage";
 import CalendarPage from "../pages/calendar/CalendarPage";
-import NotificationPreferencesPage from "../pages/settings/NotificationPreferencesPage";
 import WebhooksPage from "../pages/settings/WebhooksPage";
 import IntegrationsPage from "../pages/settings/IntegrationsPage";
 import DuplicationPage from "../pages/duplication/DuplicationPage";
 import NotificationsPage from "../pages/notifications/NotificationsPage";
 import UsersPage from "../pages/users/UsersPage";
 import HelpPage from "../pages/help/HelpPage";
+import DashboardPage from "../pages/dashboard/DashboardPage";
+import { getAccessToken } from "../lib/auth";
+
+function PublicDashboardRoute() {
+  return getAccessToken() ? <Navigate to="/calendar" replace /> : <DashboardPage />;
+}
 
 export const router = createBrowserRouter([
   {
@@ -33,11 +37,11 @@ export const router = createBrowserRouter([
   },
   {
     path: "/",
-    element: (
-      <PasswordChangeGate>
-        <DashboardPage />
-      </PasswordChangeGate>
-    ),
+    element: <PublicDashboardRoute />,
+  },
+  {
+    path: "/dashboard",
+    element: <PublicDashboardRoute />,
   },
   {
     path: "/calendar",
@@ -66,7 +70,6 @@ export const router = createBrowserRouter([
   {
     element: <ProtectedRoute />,
     children: [
-      { path: "/dashboard", element: <Navigate to="/" replace /> },
       { path: "/change-password", element: <ChangePasswordPage /> },
       {
         path: "/financial-years",
@@ -117,14 +120,6 @@ export const router = createBrowserRouter([
         element: (
           <SuperAdminRoute>
             <NotificationsPage />
-          </SuperAdminRoute>
-        ),
-      },
-      {
-        path: "/settings/notifications",
-        element: (
-          <SuperAdminRoute>
-            <NotificationPreferencesPage />
           </SuperAdminRoute>
         ),
       },

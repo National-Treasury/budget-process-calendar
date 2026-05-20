@@ -5,6 +5,8 @@ from apps.events.models import CalendarEvent
 
 class CalendarEventSummarySerializer(serializers.ModelSerializer):
     financial_year_name = serializers.CharField(source="financial_year.name", read_only=True)
+    financial_year_locked = serializers.BooleanField(source="financial_year.is_locked", read_only=True)
+    financial_year_archived = serializers.BooleanField(source="financial_year.is_archived", read_only=True)
     process_type_name = serializers.CharField(source="process_type.name", read_only=True)
     process_owner_name = serializers.CharField(source="process_owner.name", read_only=True)
     process_type_color = serializers.CharField(source="process_type.color", read_only=True, default="#64748b")
@@ -15,13 +17,17 @@ class CalendarEventSummarySerializer(serializers.ModelSerializer):
             "id",
             "title",
             "description",
+            "process_category",
             "start_date",
             "end_date",
+            "is_unallocated",
             "unallocated_window",
             "summary_item",
             "all_day",
             "financial_year",
             "financial_year_name",
+            "financial_year_locked",
+            "financial_year_archived",
             "process_type",
             "process_type_name",
             "process_type_color",

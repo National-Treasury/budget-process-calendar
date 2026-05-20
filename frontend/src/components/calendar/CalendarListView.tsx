@@ -1,16 +1,16 @@
 import type { CalendarMonthlyDay, CalendarEventSummary } from "../../features/calendar/types";
 import { formatDate, cn } from "../../lib/utils";
 import { getProcessTypeStyles } from "./processTypeColors";
-import Badge from "../ui/Badge";
+import HolidayBadge from "./HolidayBadge";
 
 interface CalendarListViewProps {
   days: CalendarMonthlyDay[];
   onSelectEvent: (event: CalendarEventSummary) => void;
+  showProcessOwner?: boolean;
 }
 
-export default function CalendarListView({ days, onSelectEvent }: CalendarListViewProps) {
-  // Filter for days that actually have events
-  const daysWithEvents = days.filter((day) => day.events.length > 0);
+export default function CalendarListView({ days, onSelectEvent, showProcessOwner = true }: CalendarListViewProps) {
+  const daysWithEvents = days.filter((day) => day.events.length > 0 || day.holidays.length > 0);
 
   if (daysWithEvents.length === 0) {
     return (
@@ -20,8 +20,8 @@ export default function CalendarListView({ days, onSelectEvent }: CalendarListVi
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
           </svg>
         </div>
-        <h3 className="mt-4 text-lg font-semibold text-slate-900">No events found</h3>
-        <p className="mt-1 text-sm text-slate-500">There are no activities scheduled for the selected month or filters.</p>
+        <h3 className="mt-4 text-lg font-semibold text-slate-900">No items found</h3>
+        <p className="mt-1 text-sm text-slate-500">There are no activities or public holidays scheduled for the selected period or filters.</p>
       </div>
     );
   }
@@ -34,7 +34,7 @@ export default function CalendarListView({ days, onSelectEvent }: CalendarListVi
           <div className="sticky top-0 z-10 -mx-4 bg-slate-50/80 px-4 py-2 backdrop-blur-md rounded-xl md:mx-0 md:px-0 md:py-4 md:bg-transparent md:backdrop-blur-none">
             <div className="flex items-center gap-4">
               <div className="flex flex-col">
-                <span className="text-[10px] font-black uppercase tracking-[0.2em] text-orange-600">
+                <span className="text-[10px] font-black uppercase tracking-[0.2em] text-treasury-700">
                   {new Date(day.date).toLocaleDateString("en-ZA", { weekday: "long" })}
                 </span>
                 <h3 className="text-xl font-black text-slate-900 tracking-tight">
@@ -47,6 +47,11 @@ export default function CalendarListView({ days, onSelectEvent }: CalendarListVi
 
           {/* Events List */}
           <div className="mt-4 grid gap-3">
+            {day.holidays.map((holiday) => (
+              <div key={`holiday-${holiday.id}-${day.date}`} className="rounded-2xl border border-[#8C1603]/20 bg-white px-4 py-3">
+                <HolidayBadge holiday={holiday} />
+              </div>
+            ))}
             {day.events.map((event) => {
               const { style, isDarkText } = getProcessTypeStyles(event.process_type_color);
               
@@ -54,7 +59,7 @@ export default function CalendarListView({ days, onSelectEvent }: CalendarListVi
                 <button
                   key={event.id}
                   onClick={() => onSelectEvent(event)}
-                  className="group relative flex flex-col items-start gap-4 rounded-3xl border border-slate-200 bg-white p-5 text-left transition-all hover:border-orange-200 hover:shadow-xl hover:shadow-orange-500/5 active:scale-[0.99] md:flex-row md:items-center"
+                  className="group relative flex flex-col items-start gap-4 rounded-3xl border border-slate-200 bg-white p-5 text-left transition-all hover:border-treasury-200 hover:shadow-xl hover:shadow-treasury-500/5 active:scale-[0.99] md:flex-row md:items-center"
                 >
                   {/* Process Color Bar */}
                   <div 
@@ -77,7 +82,7 @@ export default function CalendarListView({ days, onSelectEvent }: CalendarListVi
                         <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">All Day</span>
                       )}
                     </div>
-                    <h4 className="text-lg font-bold text-slate-900 group-hover:text-orange-600 transition-colors">
+                    <h4 className="text-lg font-bold text-slate-900 group-hover:text-treasury-700 transition-colors">
                       {event.title}
                     </h4>
                     {event.description && (
@@ -86,13 +91,12 @@ export default function CalendarListView({ days, onSelectEvent }: CalendarListVi
                   </div>
 
                   <div className="flex flex-col items-end gap-2 pr-2">
-                    <Badge tone={event.status === "completed" ? "success" : "neutral"} className="capitalize">
-                      {event.status}
-                    </Badge>
-                    <span className="text-xs font-medium text-slate-400">{event.process_owner_name}</span>
+                    {showProcessOwner ? (
+                      <span className="text-xs font-medium text-slate-400">{event.process_owner_name}</span>
+                    ) : null}
                   </div>
                   
-                  <div className="hidden h-10 w-10 items-center justify-center rounded-2xl bg-slate-50 text-slate-400 transition-all group-hover:bg-orange-600 group-hover:text-white md:flex">
+                  <div className="hidden h-10 w-10 items-center justify-center rounded-2xl bg-slate-50 text-slate-400 transition-all group-hover:bg-treasury-700 group-hover:text-white md:flex">
                     <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
                     </svg>

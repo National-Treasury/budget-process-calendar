@@ -1,5 +1,5 @@
 import api, { type ApiEnvelope, type PaginatedResponse } from "../../lib/api";
-import type { CalendarEvent, EventReminderPriority, EventStatus } from "../../types";
+import type { CalendarEvent, EventStatus } from "../../types";
 
 export interface EventListParams {
   search?: string;
@@ -7,6 +7,7 @@ export interface EventListParams {
   financial_year?: string;
   process_type?: string;
   process_owner?: string;
+  process_category?: string;
   start_date_after?: string;
   start_date_before?: string;
   is_unallocated?: boolean;
@@ -21,12 +22,14 @@ export interface EventSearchParams {
   financial_year?: string;
   process_type?: string;
   process_owner?: string;
+  process_category?: string;
   start_date_after?: string;
   start_date_before?: string;
   end_date_after?: string;
   end_date_before?: string;
   all_day?: boolean;
   is_unallocated?: boolean;
+  unallocated_month?: number;
   summary_item?: boolean;
   ordering?:
     | "start_date"
@@ -65,7 +68,6 @@ export interface CalendarEventPayload {
   process_type: number;
   process_owner: number;
   reminder_days: number;
-  reminder_priority: EventReminderPriority;
   status: EventStatus;
 }
 
@@ -111,7 +113,6 @@ export async function bulkUpdateEvents(payload: {
   event_ids: number[];
   status?: string;
   reminder_days?: number;
-  reminder_priority?: EventReminderPriority;
 }) {
   const response = await api.patch<ApiEnvelope<{ updated_count: number }>>("/api/v1/events/bulk-update", payload);
   return response.data.data;
@@ -143,7 +144,7 @@ export async function bulkShiftDates(event_ids: number[], shift_days: number) {
 
 export async function bulkUpdateFields(
   event_ids: number[],
-  updates: Partial<{ process_owner: number; process_type: number; reminder_days: number; reminder_priority: EventReminderPriority; status: string }>,
+  updates: Partial<{ process_owner: number; process_type: number; reminder_days: number; status: string }>,
 ) {
   const response = await api.patch<ApiEnvelope<{ updated_count: number; rejected_count: number; rejected: Array<{ event_id: number; reason: string }> }>>("/api/v1/events/bulk-update-fields", {
     event_ids,
@@ -163,7 +164,6 @@ export async function inlineEditEvent(
     title: string;
     description: string;
     reminder_days: number;
-    reminder_priority: EventReminderPriority;
     status: EventStatus;
     process_owner: number;
     process_type: number;

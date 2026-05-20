@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   exportEventsCsv,
+  exportEventsPdf,
   exportEventsXlsx,
   exportOverdueCsv,
   exportSummaryItemsCsv,
@@ -28,6 +29,12 @@ export function useExportEventsCsv() {
 export function useExportEventsXlsx() {
   return useMutation({
     mutationFn: (filters?: ReportFilters) => exportEventsXlsx(filters),
+  });
+}
+
+export function useExportEventsPdf() {
+  return useMutation({
+    mutationFn: (filters?: ReportFilters) => exportEventsPdf(filters),
   });
 }
 

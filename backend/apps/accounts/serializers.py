@@ -27,6 +27,12 @@ class UserSerializer(serializers.ModelSerializer):
         return [process_type.name for process_type in obj.assigned_process_types.all()]
 
 
+class ContactUserSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ["id", "email", "first_name", "last_name"]
+
+
 class UserCreateSerializer(serializers.ModelSerializer):
     email = serializers.EmailField(validators=[])
     password = serializers.CharField(write_only=True, required=False, allow_blank=False)

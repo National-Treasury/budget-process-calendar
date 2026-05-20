@@ -22,6 +22,8 @@ class PreviewRow:
     mapped_start_date: str | None
     source_end_date: str | None
     mapped_end_date: str | None
+    is_unallocated: bool
+    unallocated_window: str
     process_owner_name: str
     process_type_name: str
     action: str
@@ -101,8 +103,6 @@ class YearDuplicationService:
             action = "create"
             conflict_reason = None
             if not event.start_date:
-                action = "conflict"
-                conflict_reason = "Unallocated events cannot be duplicated to another financial year."
                 mapped_start = None
                 mapped_end = None
             else:
@@ -114,8 +114,11 @@ class YearDuplicationService:
                 )
 
             if action != "conflict" and mapped_start is None:
-                action = "conflict"
-                conflict_reason = "Mapped start date falls outside the target financial year."
+                if event.is_unallocated:
+                    mapped_end = None
+                else:
+                    action = "conflict"
+                    conflict_reason = "Mapped start date falls outside the target financial year."
             elif action != "conflict" and cls._has_conflict(
                 target_year_id=target_year.id,
                 title=event.title,
@@ -139,6 +142,8 @@ class YearDuplicationService:
                     mapped_start_date=mapped_start.isoformat() if mapped_start else None,
                     source_end_date=event.end_date.isoformat() if event.end_date else None,
                     mapped_end_date=mapped_end.isoformat() if mapped_end else None,
+                    is_unallocated=event.is_unallocated,
+                    unallocated_window=event.unallocated_window,
                     process_owner_name=event.process_owner.name,
                     process_type_name=event.process_type.name,
                     action=action,
@@ -226,7 +231,7 @@ class YearDuplicationService:
                 continue
 
             source_event = source_events[item["source_event_id"]]
-            mapped_start = date.fromisoformat(item["mapped_start_date"])
+            mapped_start = date.fromisoformat(item["mapped_start_date"]) if item["mapped_start_date"] else None
             mapped_end = date.fromisoformat(item["mapped_end_date"]) if item["mapped_end_date"] else None
 
             if cls._has_conflict(
@@ -251,8 +256,10 @@ class YearDuplicationService:
                 CalendarEvent(
                     title=source_event.title,
                     description=source_event.description,
+                    process_category=source_event.process_category,
                     start_date=mapped_start,
                     end_date=mapped_end,
+                    is_unallocated=source_event.is_unallocated,
                     unallocated_window=source_event.unallocated_window,
                     summary_item=source_event.summary_item,
                     all_day=source_event.all_day,

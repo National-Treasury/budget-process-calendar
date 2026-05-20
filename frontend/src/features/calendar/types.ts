@@ -8,11 +8,17 @@ export interface CalendarEventSummary
     | "id"
     | "title"
     | "description"
+    | "process_category"
     | "start_date"
     | "end_date"
+    | "is_unallocated"
+    | "unallocated_window"
+    | "summary_item"
     | "all_day"
     | "financial_year"
     | "financial_year_name"
+    | "financial_year_locked"
+    | "financial_year_archived"
     | "process_type"
     | "process_type_name"
     | "process_type_color"
@@ -49,5 +55,6 @@ export interface CalendarFilters {
   financial_year?: string;
   process_type?: string;
   process_owner?: string;
-  status?: string;
+  process_category?: string;
+  summary_item?: string;
 }

@@ -23,6 +23,7 @@ function logApi(level: "info" | "warn" | "error", message: string, payload?: unk
 }
 
 const api = axios.create({ baseURL });
+export const publicApi = axios.create({ baseURL });
 
 api.interceptors.request.use((config) => {
   const token = getAccessToken();

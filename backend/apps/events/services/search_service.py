@@ -10,6 +10,20 @@ class SearchValidationError(ValueError):
 
 
 class EventSearchService:
+    MONTH_NAMES = [
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December",
+    ]
     ORDERING_FIELDS = {
         "start_date",
         "-start_date",
@@ -81,10 +95,15 @@ class EventSearchService:
             queryset = queryset.filter(process_type_id=filters["process_type"])
         if filters.get("process_owner"):
             queryset = queryset.filter(process_owner_id=filters["process_owner"])
+        if filters.get("process_category"):
+            queryset = queryset.filter(process_category=filters["process_category"])
         if filters.get("all_day") is not None:
             queryset = queryset.filter(all_day=filters["all_day"])
         if filters.get("is_unallocated") is not None:
             queryset = queryset.filter(is_unallocated=filters["is_unallocated"])
+        if filters.get("unallocated_month"):
+            month_name = cls.MONTH_NAMES[int(filters["unallocated_month"]) - 1]
+            queryset = queryset.filter(unallocated_window__icontains=month_name)
         if filters.get("summary_item") is not None:
             queryset = queryset.filter(summary_item=filters["summary_item"])
 

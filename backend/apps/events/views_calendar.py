@@ -17,10 +17,26 @@ class CalendarBaseView(APIView):
     def _parse_optional_int(value):
         return int(value) if value not in [None, ""] else None
 
+    @staticmethod
+    def _parse_optional_bool(value):
+        if value in [None, ""]:
+            return None
+        return str(value).lower() in {"1", "true", "yes"}
+
+    @staticmethod
+    def _parse_process_category(value):
+        return value if value in {"internal", "external"} else None
+
     def _scoped_process_type_ids(self, request):
         if is_process_admin_scoped(request.user):
             return get_assigned_process_type_ids(request.user)
         return None
+
+    def _process_category(self, request):
+        requested = self._parse_process_category(request.query_params.get("process_category"))
+        if not getattr(request.user, "is_authenticated", False):
+            return "external"
+        return requested
 
 
 class MonthlyCalendarView(CalendarBaseView):
@@ -34,7 +50,8 @@ class MonthlyCalendarView(CalendarBaseView):
             process_type_id=self._parse_optional_int(request.query_params.get("process_type")),
             process_type_ids=self._scoped_process_type_ids(request),
             process_owner_id=self._parse_optional_int(request.query_params.get("process_owner")),
-            status=request.query_params.get("status") or None,
+            process_category=self._process_category(request),
+            summary_item=self._parse_optional_bool(request.query_params.get("summary_item")),
         )
         return ok(MonthlyCalendarResponseSerializer(payload).data)
 
@@ -46,6 +63,7 @@ class AnnualCalendarView(CalendarBaseView):
             process_type_id=self._parse_optional_int(request.query_params.get("process_type")),
             process_type_ids=self._scoped_process_type_ids(request),
             process_owner_id=self._parse_optional_int(request.query_params.get("process_owner")),
-            status=request.query_params.get("status") or None,
+            process_category=self._process_category(request),
+            summary_item=self._parse_optional_bool(request.query_params.get("summary_item")),
         )
         return ok(AnnualCalendarResponseSerializer(payload).data)

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Pencil, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import AppShell from "../../components/layout/AppShell";
 import Badge from "../../components/ui/Badge";
@@ -6,6 +7,7 @@ import Button from "../../components/ui/Button";
 import PageCard from "../../components/ui/PageCard";
 import CrudPage from "../../components/crud/CrudPage";
 import ProcessOwnerForm from "../../components/forms/ProcessOwnerForm";
+import SortableHeader from "../../components/ui/SortableHeader";
 import {
   createProcessOwner,
   deleteProcessOwner,
@@ -18,13 +20,27 @@ import { getStoredUser } from "../../lib/auth";
 import { getErrorMessage, hasRole } from "../../lib/utils";
 import type { AuthUser, ProcessOwner, SelectOption } from "../../types";
 
+type ProcessOwnerOrdering =
+  | "name"
+  | "-name"
+  | "cd"
+  | "-cd"
+  | "division"
+  | "-division"
+  | "is_active"
+  | "-is_active";
+
 export default function ProcessOwnersPage() {
   const queryClient = useQueryClient();
   const user = getStoredUser();
   const canManage = hasRole(user?.role, ["SUPER_ADMIN", "CALENDAR_ADMIN"]);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<ProcessOwner | null>(null);
-  const query = useQuery({ queryKey: ["process-owners"], queryFn: () => listProcessOwners() });
+  const [ordering, setOrdering] = useState<ProcessOwnerOrdering>("name");
+  const query = useQuery({
+    queryKey: ["process-owners", ordering],
+    queryFn: () => listProcessOwners({ ordering }),
+  });
   const usersQuery = useQuery({
     queryKey: ["process-owner-form", "users"],
     queryFn: () => listUsers({ page_size: 100, ordering: "first_name" }),
@@ -60,12 +76,18 @@ export default function ProcessOwnersPage() {
 
   const columns = useMemo(
     () => [
-      { header: "Name", render: (row: ProcessOwner) => <span className="font-medium text-slate-900">{row.name}</span> },
-      { header: "CD", render: (row: ProcessOwner) => row.cd || "-" },
-      { header: "Division", render: (row: ProcessOwner) => row.division || "-" },
+      {
+        header: <SortableHeader label="Name" field="name" ordering={ordering} onChange={setOrdering} />,
+        render: (row: ProcessOwner) => <span className="font-medium text-slate-900">{row.name}</span>,
+      },
+      { header: <SortableHeader label="CD" field="cd" ordering={ordering} onChange={setOrdering} />, render: (row: ProcessOwner) => row.cd || "-" },
+      {
+        header: <SortableHeader label="Division" field="division" ordering={ordering} onChange={setOrdering} />,
+        render: (row: ProcessOwner) => row.division || "-",
+      },
       { header: "Process Types", render: (row: ProcessOwner) => row.process_type_names?.join(", ") || "-" },
       {
-        header: "Status",
+        header: <SortableHeader label="Status" field="is_active" ordering={ordering} onChange={setOrdering} />,
         render: (row: ProcessOwner) => <Badge tone={row.is_active ? "success" : "neutral"}>{row.is_active ? "Active" : "Inactive"}</Badge>,
       },
       {
@@ -75,23 +97,29 @@ export default function ProcessOwnersPage() {
             <div className="flex gap-2">
               <Button
                 variant="ghost"
+                className="h-9 w-9 !px-0 !py-0"
+                aria-label={`Edit ${row.name}`}
+                title="Edit"
                 onClick={() => {
                   mutation.reset();
                   setEditing(row);
                   setOpen(true);
                 }}
               >
-                Edit
+                <Pencil aria-hidden="true" className="h-4 w-4" />
               </Button>
               <Button
                 variant="danger"
+                className="h-9 w-9 !px-0 !py-0"
+                aria-label={`Delete ${row.name}`}
+                title="Delete"
                 onClick={() => {
                   if (window.confirm(`Delete ${row.name}?`)) {
                     void deleteMutation.mutateAsync(row.id);
                   }
                 }}
               >
-                Delete
+                <Trash2 aria-hidden="true" className="h-4 w-4" />
               </Button>
             </div>
           ) : (
@@ -99,7 +127,7 @@ export default function ProcessOwnersPage() {
           ),
       },
     ],
-    [canManage, deleteMutation, mutation],
+    [canManage, deleteMutation, mutation, ordering],
   );
 
   const userOptions: SelectOption[] = useMemo(() => {

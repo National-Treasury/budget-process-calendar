@@ -33,9 +33,9 @@ class BulkAdjustmentService:
             next_start_date = event.start_date + timedelta(days=shift_days)
             next_end_date = event.end_date + timedelta(days=shift_days) if event.end_date else None
             try:
-                WorkflowService.validate_not_past_date(next_start_date)
+                WorkflowService.validate_not_past_date(next_start_date, actor=actor)
                 if next_end_date:
-                    WorkflowService.validate_not_past_date(next_end_date)
+                    WorkflowService.validate_not_past_date(next_end_date, actor=actor)
             except WorkflowValidationError as error:
                 rejected.append({"event_id": event.id, "reason": str(error)})
                 continue

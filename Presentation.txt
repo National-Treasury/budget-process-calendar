@@ -1,0 +1,795 @@
+NATIONAL BUDGET PROCESS CALENDAR
+Stakeholder Presentation
+
+Prepared for: Non-Technical Stakeholders
+Purpose: Explain the application, its business value, users, workflows, controls, and operational benefits.
+
+
+SLIDE 1: TITLE
+
+National Budget Process Calendar
+
+A central platform for planning, coordinating, publishing, and monitoring the annual budget process calendar.
+
+The application supports both:
+- Public users who need visibility of external/public budget milestones.
+- Internal users who need controlled access to manage, update, monitor, and report on the full budget process.
+
+
+SLIDE 2: EXECUTIVE SUMMARY
+
+The National Budget Process Calendar is a digital workspace for managing the full annual budget cycle.
+
+It brings together financial years, budget milestones, process owners, public holidays, reminders, reports, and integrations into one coordinated platform.
+
+The platform helps stakeholders answer important operational questions:
+- What budget activities are coming up?
+- Who owns each process?
+- Which financial year does each activity belong to?
+- Which activities are public-facing and which are internal?
+- Are there unknown or unallocated process dates that still need attention?
+- Are users receiving reminders and updates at the right time?
+- Can public stakeholders see the right information without exposing internal details?
+
+
+SLIDE 3: WHY THIS APPLICATION EXISTS
+
+The national budget process involves many milestones, departments, internal reviews, public submissions, executive decisions, legislative steps, publications, and deadlines.
+
+Without a central platform, teams may rely on spreadsheets, emails, personal calendars, and manual follow-ups.
+
+That creates risks:
+- Missed deadlines.
+- Conflicting dates.
+- Poor visibility across teams.
+- Unclear ownership.
+- Manual duplication each financial year.
+- Limited auditability.
+- Public and internal information being mixed together.
+
+This application reduces those risks by creating one governed source of truth for the budget calendar.
+
+
+SLIDE 4: BUSINESS OBJECTIVES
+
+The application supports the following business objectives:
+
+1. Improve planning visibility.
+Teams can see upcoming budget activities by month, year, owner, and process type.
+
+2. Strengthen accountability.
+Each process can be linked to a process owner and responsible role.
+
+3. Separate public and internal information.
+Public users see external processes only. Authenticated users can see the broader internal calendar based on their access.
+
+4. Reduce manual work.
+Financial year duplication, bulk upload, filters, and integrations reduce repeated administrative effort.
+
+5. Improve follow-up.
+Notifications and reminders support proactive management of upcoming deadlines.
+
+6. Improve governance.
+Role-based access, locked years, archived records, and audit history support controlled management.
+
+
+SLIDE 5: WHO USES THE APPLICATION
+
+The platform supports several user groups.
+
+Public users:
+- Do not need to sign in.
+- Can view public-facing external budget calendar items.
+- Cannot see internal process owner details, internal activities, or administrative controls.
+
+Viewers:
+- Can sign in and view information available to their role.
+- Generally have read-only access.
+
+Editors and process administrators:
+- Can manage process information depending on role and assignment.
+- May have scoped access to specific process types.
+
+Calendar administrators:
+- Can manage broader calendar data and operational records.
+
+Super administrators:
+- Can manage users, financial years, process types, process owners, holidays, notifications, and system administration functions.
+
+
+SLIDE 6: PUBLIC VIEW
+
+The public view is designed for transparency without exposing internal operational details.
+
+Public users can:
+- Open the public dashboard.
+- View upcoming public submissions and external activities.
+- Navigate to the calendar.
+- See external/public process milestones.
+- Use calendar views without needing a login.
+
+Public users cannot:
+- See internal processes.
+- See process owner details intended for internal operations.
+- Edit any information.
+- Access user management, notifications, bulk uploads, duplication, or administration pages.
+
+This ensures public access is useful, but appropriately limited.
+
+
+SLIDE 7: AUTHENTICATED USER EXPERIENCE
+
+Authenticated users access the internal workspace after signing in.
+
+Depending on their role, they can:
+- View the dashboard.
+- Use monthly and annual calendar views.
+- Search and filter processes.
+- Create or edit process milestones.
+- Manage unknown date processes.
+- Receive notifications and reminders.
+- Export calendar or process data.
+- Manage master data such as financial years, process types, process owners, and holidays.
+- Use integrations such as Outlook or ICS calendar subscriptions.
+
+The application is role-aware, so users see the pages and actions relevant to their permissions.
+
+
+SLIDE 8: DASHBOARD
+
+The dashboard is the starting point for understanding the state of the budget calendar.
+
+For public users, the dashboard highlights:
+- Public portal access.
+- Upcoming submission-related activities.
+- Current cycle information.
+- Quick access to calendar views.
+
+For internal users, the dashboard supports broader operational awareness:
+- Current financial year context.
+- Process counts.
+- Process owner visibility.
+- Calendar-related indicators.
+- Navigation into calendar and process management.
+
+Business value:
+- Gives stakeholders a quick orientation.
+- Reduces the need to search through long lists.
+- Supports regular planning meetings and status reviews.
+
+
+SLIDE 9: CALENDAR VIEWS
+
+The calendar is one of the core application areas.
+
+Monthly view:
+- Shows processes and public holidays within a selected month.
+- Helps users see date clusters, conflicts, and upcoming deadlines.
+
+Annual view:
+- Shows the financial year across months.
+- Helps users understand the full budget cycle at a glance.
+
+List view:
+- Provides a more structured list-based way to scan calendar items.
+
+Calendar filters:
+- Financial year.
+- Process type.
+- Process owner, for authenticated users.
+- Process category, for authenticated users.
+- Summary item filters.
+
+Important public access rule:
+- Public users see external processes by default.
+- Authenticated users can see the full calendar unless they apply filters.
+
+
+SLIDE 10: FINANCIAL YEAR MANAGEMENT
+
+Financial years define the planning window for the budget cycle.
+
+Example:
+- 2030/31 starts on 1 April 2030.
+- 2030/31 ends on 31 March 2031.
+
+The platform uses financial years to:
+- Organise calendar events.
+- Control annual views.
+- Link public holidays.
+- Support duplication into future years.
+- Lock or archive historical years.
+
+Controls:
+- Financial years can be marked active.
+- Locked financial years help prevent unwanted edits.
+- Archived financial years can be retained for history while reducing clutter.
+
+Business value:
+- Ensures activities are aligned to the correct annual budget cycle.
+- Reduces confusion between calendar years and financial years.
+
+
+SLIDE 11: PROCESS MANAGEMENT
+
+Processes are the main calendar items or milestones managed in the application.
+
+A process record can include:
+- Title.
+- Description.
+- Financial year.
+- Process type.
+- Process owner.
+- Internal or external category.
+- Start date and end date.
+- Reminder days.
+- Status.
+- Summary item marker.
+
+Users can:
+- Create processes.
+- Edit process details.
+- Duplicate processes.
+- View process history.
+- Search and filter.
+- Use bulk actions where permitted.
+
+Business value:
+- Creates a single, structured record for each budget milestone.
+- Makes ownership and timing clearer.
+- Reduces dependence on separate spreadsheets.
+
+
+SLIDE 12: UNKNOWN DATE PROCESSES
+
+Not all budget processes have confirmed dates at the start of planning.
+
+The application supports unknown date processes so teams can capture known work before the schedule is final.
+
+Users can:
+- Record the process title and details.
+- Assign a process owner and process type.
+- Capture an expected planning window.
+- Keep the item visible for follow-up.
+- Add final dates once confirmed.
+
+Business value:
+- Prevents important work from being omitted just because dates are not final.
+- Creates a review queue for unresolved scheduling items.
+- Improves completeness of annual planning.
+
+
+SLIDE 13: PROCESS TYPES
+
+Process types group similar activities.
+
+Examples may include:
+- National Treasury process.
+- National Treasury internal process.
+- National departments submission.
+- Legislative process.
+- National executive process.
+
+Process types are used for:
+- Calendar color coding.
+- Filtering.
+- Reporting.
+- User assignment and scoped visibility.
+- Integration and notification targeting.
+
+Business value:
+- Helps users scan the calendar quickly.
+- Supports structured reporting by category.
+- Improves consistency in how activities are classified.
+
+
+SLIDE 14: PROCESS OWNERS
+
+Process owners identify the office, unit, or team responsible for a process.
+
+The application can store:
+- Owner name.
+- Chief directorate or division information.
+- Related process types.
+- Responsible users.
+- Active or inactive status.
+
+Business value:
+- Clarifies accountability.
+- Makes follow-up easier.
+- Supports filters and reporting by owner.
+- Helps ensure the right people receive process-related updates.
+
+
+SLIDE 15: PUBLIC HOLIDAYS
+
+The platform includes public holiday management so calendar planning can account for non-working days.
+
+Public holidays can include:
+- Holiday name.
+- Date.
+- Observed date.
+- Financial year.
+- Public holiday status.
+
+Business value:
+- Helps avoid scheduling critical processes on public holidays.
+- Supports accurate calendar planning.
+- Improves confidence in published timelines.
+
+
+SLIDE 16: YEAR DUPLICATION
+
+Many budget processes recur from one financial year to the next.
+
+The Year Duplication feature supports controlled rollover.
+
+Users can:
+- Select a source financial year.
+- Select a target financial year.
+- Preview the events to be copied.
+- Review mapped dates and conflicts.
+- Execute duplication once the preview is correct.
+
+Business value:
+- Reduces manual re-entry.
+- Speeds up annual planning.
+- Preserves consistency between financial years.
+- Allows review before new records are created.
+
+
+SLIDE 17: BULK UPLOAD
+
+The application supports importing budget calendar data from an official workbook.
+
+Bulk upload can help when:
+- Many processes need to be created at once.
+- Allocated and unallocated dates are provided in spreadsheet form.
+- Teams are migrating from spreadsheet-based planning.
+
+Business value:
+- Saves administrative time.
+- Reduces manual capture errors.
+- Supports faster setup of a financial year.
+
+
+SLIDE 18: NOTIFICATIONS AND REMINDERS
+
+The platform supports operational reminders and notification workflows.
+
+Reminder examples:
+- Today's processes.
+- Upcoming processes based on reminder days.
+- Process updates and changes.
+
+Notification targeting can consider:
+- Active users.
+- Process type assignments.
+- Process creator or updater.
+- Administrative roles.
+
+Business value:
+- Helps users act before deadlines are missed.
+- Supports proactive follow-up.
+- Reduces reliance on manual reminder emails.
+
+
+SLIDE 19: USER AND ROLE MANAGEMENT
+
+User access is controlled by roles.
+
+Typical roles include:
+- Super administrator.
+- Calendar administrator.
+- Process administrator.
+- Editor.
+- Viewer.
+
+Role-based access controls:
+- Limit which pages users can access.
+- Limit who can create, edit, delete, lock, archive, or administer records.
+- Support scoped process administration.
+- Protect internal information from public users.
+
+Business value:
+- Improves security.
+- Supports segregation of duties.
+- Helps each user focus on the actions relevant to their responsibility.
+
+
+SLIDE 20: GOVERNANCE AND CONTROL
+
+The platform includes governance features to protect the integrity of calendar data.
+
+Examples:
+- Financial years can be locked.
+- Financial years can be archived.
+- Users have role-based access.
+- Process changes can be audited.
+- Some actions are reserved for administrators.
+- Public and internal processes are separated.
+
+Business value:
+- Reduces accidental changes.
+- Improves accountability.
+- Supports operational discipline.
+- Creates a more reliable source of truth.
+
+
+SLIDE 21: REPORTING AND EXPORTS
+
+The platform supports reporting and export workflows.
+
+Users can export or review information by:
+- Financial year.
+- Process type.
+- Process owner.
+- Category.
+- Summary item.
+- Calendar period.
+
+Business value:
+- Supports management reporting.
+- Helps prepare meeting packs.
+- Reduces manual spreadsheet preparation.
+- Enables follow-up outside the application where needed.
+
+
+SLIDE 22: INTEGRATIONS
+
+The application supports integrations with external calendar and collaboration tools.
+
+Integration examples:
+- Outlook calendar sync.
+- ICS calendar subscription links.
+- Microsoft Teams notifications.
+- Webhooks for external systems.
+
+Business value:
+- Allows users to see key dates in familiar tools.
+- Reduces duplicate calendar maintenance.
+- Helps external systems receive relevant updates.
+- Supports collaboration across teams.
+
+
+SLIDE 23: DATA VISIBILITY MODEL
+
+The application separates information by audience.
+
+Public users:
+- See external/public processes only.
+- Do not see internal process owner details.
+- Do not edit data.
+
+Authenticated users:
+- See internal and external records according to role permissions.
+- Can filter by process owner, type, category, and financial year.
+- Can manage records where permitted.
+
+Administrators:
+- Manage master data, users, financial years, notifications, and selected system settings.
+
+Business value:
+- Supports transparency while protecting sensitive operational information.
+
+
+SLIDE 24: TYPICAL WORKFLOW - SETTING UP A NEW FINANCIAL YEAR
+
+1. Create the new financial year.
+2. Confirm start and end dates.
+3. Add or copy public holidays.
+4. Use Year Duplication to roll over recurring processes.
+5. Review duplicated dates.
+6. Add new processes for the year.
+7. Capture unknown date processes where dates are not confirmed.
+8. Assign process owners and process types.
+9. Validate the monthly and annual calendar views.
+10. Activate reminders and prepare reporting.
+
+Outcome:
+The organisation begins the new cycle with a structured, reviewable, and governed budget calendar.
+
+
+SLIDE 25: TYPICAL WORKFLOW - MANAGING A PROCESS
+
+1. Create or locate the process.
+2. Confirm the title and description.
+3. Assign the financial year.
+4. Assign process type and process owner.
+5. Set start and end dates, or mark as unknown date if not confirmed.
+6. Mark the process as internal or external.
+7. Set reminder days.
+8. Save the process.
+9. Confirm it appears on the calendar.
+10. Monitor updates, reminders, and status changes.
+
+Outcome:
+Each budget milestone has a clear owner, date, category, and operational record.
+
+
+SLIDE 26: TYPICAL WORKFLOW - PUBLIC USER JOURNEY
+
+1. Public user opens the application.
+2. Public dashboard is displayed.
+3. User reviews upcoming submission-related items.
+4. User opens the calendar.
+5. Calendar shows external processes only.
+6. User browses monthly or annual views.
+7. User can inspect public process dates without signing in.
+
+Outcome:
+Public stakeholders get useful transparency without access to internal operational content.
+
+
+SLIDE 27: TYPICAL WORKFLOW - INTERNAL REVIEW MEETING
+
+1. Team opens the dashboard.
+2. Team checks the current financial year.
+3. Team opens the calendar monthly or annual view.
+4. Team filters by process type or owner.
+5. Team reviews clustered deadlines and upcoming submissions.
+6. Team opens Processes for detailed edits.
+7. Team checks unknown date processes.
+8. Team exports information if needed.
+
+Outcome:
+The meeting is supported by live, structured information instead of disconnected spreadsheets.
+
+
+SLIDE 28: BENEFITS FOR SENIOR STAKEHOLDERS
+
+Senior stakeholders benefit from:
+- Improved visibility of the annual budget cycle.
+- Better confidence that dates and ownership are tracked.
+- Fewer missed milestones.
+- Stronger governance around changes.
+- Clear public versus internal information boundaries.
+- Easier preparation for oversight meetings.
+- Improved continuity from one financial year to the next.
+
+
+SLIDE 29: BENEFITS FOR OPERATIONAL TEAMS
+
+Operational teams benefit from:
+- One place to manage process dates.
+- Easier filtering and searching.
+- Role-based access to relevant information.
+- Fewer manual reminders.
+- Better handling of uncertain or unknown dates.
+- Easier rollover into a new financial year.
+- Integration with calendar tools.
+
+
+SLIDE 30: RISKS ADDRESSED BY THE APPLICATION
+
+The application helps reduce:
+- Spreadsheet version control issues.
+- Duplicate process records.
+- Missed deadlines.
+- Unclear ownership.
+- Incorrect public exposure of internal processes.
+- Manual rollover errors.
+- Scheduling around public holidays.
+- Lack of auditability.
+- Inconsistent reporting.
+
+
+SLIDE 31: KEY CONTROLS AND SAFEGUARDS
+
+Control: Role-based access
+Purpose: Ensures users only see and do what they are authorised to.
+
+Control: Public versus internal process category
+Purpose: Ensures public users see external content only.
+
+Control: Financial year locking
+Purpose: Prevents inappropriate changes to closed or approved cycles.
+
+Control: Financial year archiving
+Purpose: Keeps historical records while simplifying active operations.
+
+Control: Preview before duplication
+Purpose: Prevents accidental rollover mistakes.
+
+Control: Audit and history support
+Purpose: Improves accountability for changes.
+
+
+SLIDE 32: SUCCESS MEASURES
+
+The application can be considered successful when:
+- Budget process dates are maintained in the platform instead of separate spreadsheets.
+- Public users can access external calendar items without support.
+- Internal users can find process dates quickly.
+- Process owners are clearly assigned.
+- Unknown date items are reviewed and resolved.
+- New financial years can be prepared faster.
+- Reminders reduce missed follow-ups.
+- Reports and exports support management meetings.
+
+
+SLIDE 33: CHANGE MANAGEMENT CONSIDERATIONS
+
+Successful rollout requires:
+- Clear ownership of master data.
+- Agreement on process type naming.
+- Agreement on which processes are public/external.
+- User role assignment before go-live.
+- Training for administrators and process owners.
+- Review of imported or duplicated data.
+- Communication to public stakeholders if the public calendar is published.
+
+
+SLIDE 34: RECOMMENDED OPERATING MODEL
+
+Super administrators:
+- Manage users, financial years, process types, process owners, holidays, and high-level setup.
+
+Calendar administrators:
+- Maintain calendar-wide operational data.
+
+Process administrators:
+- Maintain assigned process areas.
+
+Process owners:
+- Confirm accuracy of dates and responsibilities.
+
+Viewers:
+- Use the system for visibility and planning.
+
+Public users:
+- View approved external milestones only.
+
+
+SLIDE 35: QUESTIONS STAKEHOLDERS SHOULD DECIDE
+
+1. Which process categories should be visible to the public?
+2. Who owns the approval of external/public calendar items?
+3. Who is responsible for maintaining each process type?
+4. Who can lock or archive a financial year?
+5. How often should unknown date processes be reviewed?
+6. Which users require reminder notifications?
+7. Which integrations are approved for operational use?
+8. What reporting format is needed for management meetings?
+
+
+SLIDE 36: SUMMARY
+
+The National Budget Process Calendar provides a governed, role-based, and transparent way to manage the annual budget process.
+
+It replaces fragmented planning practices with a central calendar and process management workspace.
+
+It supports public transparency while protecting internal operational information.
+
+It improves planning, accountability, follow-up, reporting, and continuity across financial years.
+
+The result is a clearer, more reliable, and more manageable budget cycle.
+
+
+SLIDE 37: CLOSING MESSAGE
+
+This application is not just a calendar.
+
+It is an operational coordination tool for the national budget process.
+
+It helps the organisation know:
+- What must happen.
+- When it must happen.
+- Who is responsible.
+- What is public.
+- What is internal.
+- What still needs attention.
+
+That is the foundation for a more disciplined, transparent, and accountable budget process.
+
+
+FUNCTIONALITY SUMMARY
+
+The application includes the following functionality:
+
+1. Public dashboard
+- Provides public access without requiring login.
+- Shows public-facing budget process information.
+- Highlights upcoming submission-related activities.
+- Links users to the public calendar.
+
+2. Public calendar
+- Allows anonymous users to view the calendar.
+- Shows external/public processes only.
+- Hides internal process owner details from public users.
+- Supports monthly and annual calendar browsing.
+
+3. Authenticated dashboard
+- Gives signed-in users operational visibility.
+- Provides summary information for the active budget cycle.
+- Helps users move quickly into calendar and process work.
+
+4. Monthly calendar view
+- Displays scheduled budget processes by month.
+- Shows public holidays.
+- Allows users to inspect process details from the calendar.
+- Supports filtering by financial year and other criteria.
+
+5. Annual calendar view
+- Displays the full financial year across months.
+- Helps users understand the complete annual budget cycle.
+- Allows navigation from annual overview into monthly detail.
+
+6. Calendar list view
+- Presents calendar items in a structured list format.
+- Helps users scan events when the grid view is crowded.
+
+7. Financial year management
+- Creates and edits financial years.
+- Automatically aligns financial year dates to the correct cycle.
+- Supports active, locked, and archived financial years.
+- Controls how processes and holidays are grouped.
+
+8. Process management
+- Creates, edits, duplicates, searches, and filters process milestones.
+- Tracks process title, description, financial year, owner, type, dates, category, reminders, and status.
+- Supports internal and external process classification.
+
+9. Unknown date processes
+- Captures processes before final dates are confirmed.
+- Stores expected planning windows.
+- Keeps unresolved scheduling items visible for follow-up.
+
+10. Process type management
+- Defines standard categories for budget processes.
+- Supports filtering, color coding, reporting, and assignments.
+
+11. Process owner management
+- Defines accountable offices, divisions, or teams.
+- Links owners to process types and responsible users.
+- Supports ownership-based filtering and follow-up.
+
+12. Public holiday management
+- Captures public holidays and observed dates.
+- Links holidays to financial years.
+- Displays holidays on the calendar.
+
+13. Year duplication
+- Copies process items from one financial year to another.
+- Provides a preview before duplication.
+- Identifies conflicts before records are created.
+
+14. Bulk upload
+- Imports process records from an official workbook.
+- Supports faster setup of allocated and unallocated dates.
+
+15. User management
+- Creates and manages user accounts.
+- Assigns roles and access levels.
+- Supports process type and responsibility assignments.
+
+16. Role-based access
+- Controls what each user can see and do.
+- Separates public, viewer, editor, process administrator, calendar administrator, and super administrator capabilities.
+
+17. Notifications
+- Supports reminders and process update notifications.
+- Helps users act on upcoming and current process deadlines.
+
+18. Reporting and exports
+- Exports calendar and process information.
+- Supports management reporting and meeting preparation.
+
+19. Integrations
+- Supports Outlook calendar connection.
+- Provides ICS calendar subscription links.
+- Supports Teams or collaboration notifications where enabled.
+
+20. Webhooks
+- Sends calendar activity to external systems.
+- Supports integration with other organisational tools.
+
+21. Governance controls
+- Supports locked financial years.
+- Supports archived financial years.
+- Maintains controlled access to administrative actions.
+- Helps separate public information from internal operational information.
+
+22. Help and user manual
+- Provides in-app guidance for common workflows.
+- Explains pages, steps, audiences, and troubleshooting.

@@ -1,4 +1,4 @@
-import api, { type ApiEnvelope } from "../../lib/api";
+import api, { publicApi, type ApiEnvelope } from "../../lib/api";
 import type { CalendarAnnualResponse, CalendarEventSummary, CalendarFilters, CalendarMonthlyResponse } from "./types";
 
 export interface MonthlyCalendarParams extends CalendarFilters {
@@ -6,13 +6,21 @@ export interface MonthlyCalendarParams extends CalendarFilters {
   month: number;
 }
 
-export async function getMonthlyCalendar(params: MonthlyCalendarParams) {
-  const response = await api.get<ApiEnvelope<CalendarMonthlyResponse>>("/api/v1/calendar/monthly", { params });
+interface CalendarRequestOptions {
+  publicRequest?: boolean;
+}
+
+function getCalendarClient(options?: CalendarRequestOptions) {
+  return options?.publicRequest ? publicApi : api;
+}
+
+export async function getMonthlyCalendar(params: MonthlyCalendarParams, options?: CalendarRequestOptions) {
+  const response = await getCalendarClient(options).get<ApiEnvelope<CalendarMonthlyResponse>>("/api/v1/calendar/monthly", { params });
   return response.data.data;
 }
 
-export async function getAnnualCalendar(params: CalendarFilters & { financial_year: string }) {
-  const response = await api.get<ApiEnvelope<CalendarAnnualResponse>>("/api/v1/calendar/annual", { params });
+export async function getAnnualCalendar(params: CalendarFilters & { financial_year: string }, options?: CalendarRequestOptions) {
+  const response = await getCalendarClient(options).get<ApiEnvelope<CalendarAnnualResponse>>("/api/v1/calendar/annual", { params });
   return response.data.data;
 }
 

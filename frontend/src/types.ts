@@ -1,6 +1,5 @@
 export type Role = "SUPER_ADMIN" | "CALENDAR_ADMIN" | "PROCESS_ADMIN" | "EDITOR" | "VIEWER";
 export type EventStatus = "draft" | "active" | "completed" | "cancelled";
-export type EventReminderPriority = "standard" | "critical";
 
 export interface AuthUser {
   id: number;
@@ -85,7 +84,6 @@ export interface CalendarEvent {
   financial_year_locked: boolean;
   financial_year_archived: boolean;
   reminder_days: number;
-  reminder_priority: EventReminderPriority;
   status: EventStatus;
   recurring_event: number | null;
   source_event: number | null;
@@ -110,21 +108,6 @@ export interface EventHistoryEntry {
   changed_by_email: string;
   change_reason: string;
   created_at: string;
-}
-
-export interface NotificationPreferences {
-  id: number;
-  email_enabled: boolean;
-  in_app_enabled: boolean;
-  reminder_days_default: number;
-  digest_frequency: "realtime" | "daily" | "weekly";
-  notify_on_due_soon: boolean;
-  notify_on_overdue: boolean;
-  notify_on_status_change: boolean;
-  quiet_hours_start: string | null;
-  quiet_hours_end: string | null;
-  created_at: string;
-  updated_at: string;
 }
 
 export interface InAppNotificationItem {

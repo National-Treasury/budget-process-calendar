@@ -22,6 +22,8 @@ interface CrudPageProps<T> {
   rowKey: (row: T) => string | number;
   columns: DataTableColumn<T>[];
   rowClassName?: (row: T) => string | undefined;
+  tableClassName?: string;
+  tableCardClassName?: string;
   emptyTitle: string;
   emptyDescription: string;
   emptyAction?: ReactNode;
@@ -47,6 +49,8 @@ export default function CrudPage<T>({
   rowKey,
   columns,
   rowClassName,
+  tableClassName,
+  tableCardClassName,
   emptyTitle,
   emptyDescription,
   emptyAction,
@@ -64,12 +68,13 @@ export default function CrudPage<T>({
       {isLoading ? <LoadingState message={`Loading ${title.toLowerCase()}...`} /> : null}
       {isError ? <ErrorState message={`${title} could not be loaded.`} onRetry={onRetry} /> : null}
       {!isLoading && !isError && data ? (
-        <PageCard>
+        <PageCard className={tableCardClassName}>
           <DataTable
             data={data}
             rowKey={rowKey}
             columns={columns}
             rowClassName={rowClassName}
+            tableClassName={tableClassName}
             emptyState={<EmptyState title={emptyTitle} description={emptyDescription} action={emptyAction} />}
           />
           {pagination}

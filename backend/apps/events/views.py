@@ -152,7 +152,7 @@ class EventBulkCreateView(APIView):
     permission_classes = [IsEditorOrAbove]
 
     def post(self, request):
-        serializer = BulkCreateEventsSerializer(data=request.data)
+        serializer = BulkCreateEventsSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
         try:
             events = bulk_create_events(events_data=serializer.validated_data["events"], actor=request.user)

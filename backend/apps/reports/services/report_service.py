@@ -25,6 +25,13 @@ class ReportService:
         "all day",
         "summary item",
     ]
+    PDF_EXPORT_HEADERS = [
+        "Process",
+        "Date",
+        "Financial Year",
+        "Type",
+        "Owner",
+    ]
 
     @staticmethod
     def _normalized_filters(filters: dict | None) -> dict:
@@ -73,6 +80,28 @@ class ReportService:
                     str(event.reminder_days),
                     "Yes" if event.all_day else "No",
                     "Yes" if event.summary_item else "No",
+                ]
+            )
+        return rows
+
+    @classmethod
+    def event_report_rows(cls, queryset) -> list[list[str]]:
+        rows: list[list[str]] = []
+        for event in queryset:
+            if event.is_unallocated:
+                date_label = event.unallocated_window or "Unknown date"
+            elif event.end_date and event.end_date != event.start_date:
+                date_label = f"{event.start_date.isoformat()} to {event.end_date.isoformat()}"
+            else:
+                date_label = event.start_date.isoformat() if event.start_date else "Unknown date"
+
+            rows.append(
+                [
+                    event.title,
+                    date_label,
+                    event.financial_year.name if event.financial_year else "",
+                    event.process_type.name if event.process_type else "",
+                    event.process_owner.name if event.process_owner else "",
                 ]
             )
         return rows

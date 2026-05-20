@@ -10,6 +10,13 @@ interface DuplicationPreviewTableProps {
   showConflictsOnly?: boolean;
 }
 
+function previewDateLabel(row: DuplicationPreviewItem, value: string | null) {
+  if (row.is_unallocated) {
+    return row.unallocated_window || "Unknown date";
+  }
+  return formatDate(value);
+}
+
 export function DuplicationPreviewTable({ items, showConflictsOnly }: DuplicationPreviewTableProps) {
   const visibleItems = showConflictsOnly ? items.filter((item) => item.action === "conflict") : items;
 
@@ -30,8 +37,8 @@ export function DuplicationPreviewTable({ items, showConflictsOnly }: Duplicatio
               </div>
             ),
           },
-          { header: "Old date", render: (row) => formatDate(row.source_start_date) },
-          { header: "New date", render: (row) => formatDate(row.mapped_start_date) },
+          { header: "Old date", render: (row) => previewDateLabel(row, row.source_start_date) },
+          { header: "New date", render: (row) => previewDateLabel(row, row.mapped_start_date) },
           {
             header: "Action",
             render: (row) => <ConflictBadge hasConflict={row.action === "conflict"} />,

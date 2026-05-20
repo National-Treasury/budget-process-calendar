@@ -12,7 +12,7 @@ from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from apps.common.api_response import ok
 from apps.common.pagination import StandardPagination
-from apps.common.permissions import IsProcessAdmin, IsUserDirectoryReader, get_assigned_process_type_ids
+from apps.common.permissions import IsSuperAdmin, IsUserDirectoryReader, get_assigned_process_type_ids
 
 from .models import User
 
@@ -20,6 +20,7 @@ from apps.notifications.services.notification_service import NotificationService
 
 from .serializers import (
     ChangePasswordSerializer,
+    ContactUserSerializer,
     ForgotPasswordSerializer,
     LoginSerializer,
     UserCreateSerializer,
@@ -42,8 +43,16 @@ class MeView(APIView):
         return ok(UserSerializer(request.user).data)
 
 
+class ContactUserListView(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        queryset = User.objects.filter(is_active=True, role="SUPER_ADMIN").order_by("first_name", "last_name", "email", "id")
+        return ok(ContactUserSerializer(queryset, many=True).data)
+
+
 class UserListView(APIView):
-    permission_classes = [IsProcessAdmin]
+    permission_classes = [IsSuperAdmin]
 
     def get_permissions(self):
         if self.request.method == "GET":
@@ -208,7 +217,7 @@ def _send_default_password_email(*, recipient: str, default_password: str, reque
 
 
 class UserDetailView(APIView):
-    permission_classes = [IsProcessAdmin]
+    permission_classes = [IsSuperAdmin]
 
     def patch(self, request, pk: int):
         user = get_object_or_404(User, pk=pk, is_active=True)

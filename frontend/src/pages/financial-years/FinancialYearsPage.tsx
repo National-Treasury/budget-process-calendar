@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Pencil, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import AppShell from "../../components/layout/AppShell";
 import ExportButtonGroup from "../../components/reports/ExportButtonGroup";
-import ReportSummaryPanel from "../../components/reports/ReportSummaryPanel";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import PageCard from "../../components/ui/PageCard";
@@ -54,43 +54,54 @@ export default function FinancialYearsPage() {
 
   const columns = useMemo(
     () => [
-      { header: "Name", render: (row: FinancialYear) => <span className="font-medium text-slate-900">{row.name}</span> },
-      { header: "Start", render: (row: FinancialYear) => formatDate(row.start_date) },
-      { header: "End", render: (row: FinancialYear) => formatDate(row.end_date) },
+      {
+        header: "Name",
+        render: (row: FinancialYear) => <span className="font-medium text-slate-900">{row.name}</span>,
+        className: "w-28 whitespace-nowrap",
+      },
+      { header: "Start", render: (row: FinancialYear) => formatDate(row.start_date), className: "w-32 whitespace-nowrap" },
+      { header: "End", render: (row: FinancialYear) => formatDate(row.end_date), className: "w-32 whitespace-nowrap" },
       {
         header: "Status",
         render: (row: FinancialYear) => (
-          <div className="flex gap-2">
+          <div className="flex gap-2 whitespace-nowrap">
             <Badge tone={row.is_active ? "success" : "neutral"}>{row.is_active ? "Active" : "Inactive"}</Badge>
             {row.is_locked && <Badge tone="neutral">Locked</Badge>}
             {row.is_archived && <Badge tone="neutral">Archived</Badge>}
           </div>
-        )
+        ),
+        className: "w-32 whitespace-nowrap",
       },
       {
         header: "Actions",
         render: (row: FinancialYear) =>
           canManage ? (
-            <div className="flex gap-2">
+            <div className="flex gap-1.5">
               <Button
                 variant="ghost"
+                className="h-9 w-9 !px-0 !py-0"
+                aria-label={`Edit ${row.name}`}
+                title="Edit financial year"
                 onClick={() => {
                   mutation.reset();
                   setEditing(row);
                   setOpen(true);
                 }}
               >
-                Edit
+                <Pencil aria-hidden="true" className="h-4 w-4" />
               </Button>
               <Button
                 variant="danger"
+                className="h-9 w-9 !px-0 !py-0"
+                aria-label={`Delete ${row.name}`}
+                title="Delete financial year"
                 onClick={() => {
                   if (window.confirm(`Delete ${row.name}?`)) {
                     void deleteMutation.mutateAsync(row.id);
                   }
                 }}
               >
-                Delete
+                <Trash2 aria-hidden="true" className="h-4 w-4" />
               </Button>
               <ArchiveToggle
                 id={row.id}
@@ -106,6 +117,7 @@ export default function FinancialYearsPage() {
           ) : (
             <span className="text-slate-400">View only</span>
           ),
+        className: "w-40 whitespace-nowrap",
       },
     ],
     [canManage, deleteMutation, mutation, query.refetch],
@@ -151,8 +163,10 @@ export default function FinancialYearsPage() {
         data={query.data?.items}
         rowKey={(row) => row.id}
         columns={columns}
+        tableClassName="w-auto min-w-fit"
+        tableCardClassName="mx-auto w-fit max-w-full"
         emptyTitle="No financial years yet"
-        emptyDescription="Create the first financial year so events and holidays can be linked to the budget cycle."
+        emptyDescription="Create the first financial year so events and public holidays can be linked to the budget cycle."
         emptyAction={
           canManage ? (
             <Button
