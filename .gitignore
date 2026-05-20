@@ -6,6 +6,7 @@ Thumbs.db
 
 # Local agent/tooling
 .agent/
+.playwright-mcp/
 
 # Logs
 *.log
@@ -35,6 +36,9 @@ frontend/vite.config.js.timestamp-*.mjs
 # Local docs/data not required for production deployment
 Sprints/
 Presentation.txt
+*.docx
+~$*.docx
+*.tmp
 *.xlsx
 *.xlsm
 
