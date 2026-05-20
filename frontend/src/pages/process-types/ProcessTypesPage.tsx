@@ -15,6 +15,7 @@ import {
   updateProcessType,
 } from "../../features/process-types/api";
 import { getStoredUser } from "../../lib/auth";
+import { getDistinctFallbackProcessTypeColor, getNextProcessTypeColor } from "../../lib/processTypePalette";
 import { getErrorMessage, hasRole } from "../../lib/utils";
 import type { ProcessType } from "../../types";
 
@@ -39,6 +40,10 @@ export default function ProcessTypesPage() {
     queryKey: ["process-types", ordering],
     queryFn: () => listProcessTypes({ ordering }),
   });
+  const suggestedColor = useMemo(
+    () => getNextProcessTypeColor(query.data?.items.map((processType) => processType.color) ?? []),
+    [query.data?.items],
+  );
   const mutation = useMutation({
     mutationFn: async (values: Parameters<typeof createProcessType>[0]) => (editing ? updateProcessType(editing.id, values) : createProcessType(values)),
     meta: {
@@ -70,12 +75,16 @@ export default function ProcessTypesPage() {
       },
       {
         header: <SortableHeader label="Color" field="color" ordering={ordering} onChange={setOrdering} />,
-        render: (row: ProcessType) => (
-          <div className="flex items-center gap-2">
-            <div className="h-6 w-6 rounded-full border border-slate-200" style={{ backgroundColor: row.color }} />
-            <span className="text-xs font-mono text-slate-500 uppercase">{row.color}</span>
-          </div>
-        ),
+        render: (row: ProcessType) => {
+          const displayColor = getDistinctFallbackProcessTypeColor(row.name, row.color);
+
+          return (
+            <div className="flex items-center gap-2">
+              <div className="h-6 w-6 rounded-full border border-slate-200" style={{ backgroundColor: displayColor }} />
+              <span className="text-xs font-mono text-slate-500 uppercase">{displayColor}</span>
+            </div>
+          );
+        },
       },
       { header: <SortableHeader label="Description" field="description" ordering={ordering} onChange={setOrdering} />, render: (row: ProcessType) => row.description || "-" },
       {
@@ -165,6 +174,7 @@ export default function ProcessTypesPage() {
         }}
         modalContent={
           <ProcessTypeForm
+            suggestedColor={suggestedColor}
             initialValues={
               editing
                 ? {

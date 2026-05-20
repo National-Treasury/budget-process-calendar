@@ -9,6 +9,7 @@ import Input from "../ui/Input";
 import Textarea from "../ui/Textarea";
 import { cn } from "../../lib/utils";
 import type { BaseEntityFormProps } from "./types";
+import { DEFAULT_PROCESS_TYPE_COLOR, PROCESS_TYPE_COLOR_OPTIONS } from "../../lib/processTypePalette";
 
 const schema = z.object({
   name: z.string().min(2, "Name is required."),
@@ -17,29 +18,14 @@ const schema = z.object({
   is_active: z.boolean().default(true),
 });
 
-const PRESET_COLORS = [
-  "#8c1603", // Official red
-  "#102917", // Treasury dark
-  "#32612d", // Treasury green
-  "#c9971a", // Gold
-  "#0f766e", // Teal
-  "#2563eb", // Blue
-  "#7c3aed", // Violet
-  "#be123c", // Rose
-  "#ea580c", // Orange
-  "#0891b2", // Cyan
-  "#4f46e5", // Indigo
-  "#64748b", // Slate
-  "#334155", // Deep slate
-];
-
 export default function ProcessTypeForm({
   initialValues,
   onSubmit,
   onCancel,
   isSubmitting,
   submitError,
-}: BaseEntityFormProps<ProcessTypePayload>) {
+  suggestedColor = DEFAULT_PROCESS_TYPE_COLOR,
+}: BaseEntityFormProps<ProcessTypePayload> & { suggestedColor?: string }) {
   const {
     register,
     handleSubmit,
@@ -52,7 +38,7 @@ export default function ProcessTypeForm({
     defaultValues: {
       name: "",
       description: "",
-      color: "#8c1603",
+      color: suggestedColor,
       is_active: true,
     },
   });
@@ -63,10 +49,10 @@ export default function ProcessTypeForm({
     reset({
       name: initialValues?.name ?? "",
       description: initialValues?.description ?? "",
-      color: initialValues?.color ?? "#8c1603",
+      color: initialValues?.color ?? suggestedColor,
       is_active: initialValues?.is_active ?? true,
     });
-  }, [initialValues, reset]);
+  }, [initialValues, reset, suggestedColor]);
 
   return (
     <form className="grid gap-5" onSubmit={handleSubmit(async (values) => onSubmit(values))}>
@@ -76,17 +62,18 @@ export default function ProcessTypeForm({
       <div className="space-y-2">
         <label className="field-label">Color Coding</label>
         <div className="flex flex-wrap gap-2">
-          {PRESET_COLORS.map((color) => (
+          {PROCESS_TYPE_COLOR_OPTIONS.map(({ label, value }) => (
             <button
-              key={color}
+              key={value}
               type="button"
               className={cn(
                 "h-8 w-8 rounded-full border-2 transition-all",
-                selectedColor === color ? "border-slate-900 scale-110 shadow-sm" : "border-transparent hover:scale-105",
+                selectedColor === value ? "border-slate-900 scale-110 shadow-sm" : "border-transparent hover:scale-105",
               )}
-              style={{ backgroundColor: color }}
-              onClick={() => setValue("color", color)}
-              title={color}
+              style={{ backgroundColor: value }}
+              onClick={() => setValue("color", value)}
+              title={`${label} (${value})`}
+              aria-label={`Use ${label}`}
             />
           ))}
           <div className="relative h-8 w-8 overflow-hidden rounded-full border-2 border-slate-200 hover:border-slate-300">
