@@ -6,6 +6,7 @@ import type { UserCreatePayload } from "../../features/users/api";
 import { getStoredUser } from "../../lib/auth";
 import type { SelectOption } from "../../types";
 import Button from "../ui/Button";
+import Checkbox from "../ui/Checkbox";
 import FormField from "../ui/FormField";
 import Input from "../ui/Input";
 import Select from "../ui/Select";
@@ -17,6 +18,7 @@ const schema = z.object({
   last_name: z.string().optional().default(""),
   role: z.enum(["SUPER_ADMIN", "CALENDAR_ADMIN", "PROCESS_ADMIN", "EDITOR", "VIEWER"]),
   assigned_process_types: z.array(z.coerce.number().int().positive()).default([]),
+  show_external_contact: z.boolean().default(false),
 });
 
 interface UserFormProps extends BaseEntityFormProps<UserCreatePayload> {
@@ -50,6 +52,7 @@ export default function UserForm({
       last_name: "",
       role: "VIEWER",
       assigned_process_types: [],
+      show_external_contact: false,
     },
   });
 
@@ -60,6 +63,7 @@ export default function UserForm({
       last_name: initialValues?.last_name ?? "",
       role: initialValues?.role ?? "VIEWER",
       assigned_process_types: initialValues?.assigned_process_types ?? [],
+      show_external_contact: initialValues?.show_external_contact ?? false,
     });
   }, [initialValues, reset]);
 
@@ -85,6 +89,13 @@ export default function UserForm({
         })}
         {...register("role")}
       />
+      <div className="md:col-span-2">
+        <Checkbox
+          label="Show external contact"
+          hint="When enabled, this user appears in the public contact details."
+          {...register("show_external_contact")}
+        />
+      </div>
       <div className="md:col-span-2">
         <Controller
           control={control}

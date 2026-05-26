@@ -56,7 +56,7 @@ function SidebarNav({ onNavigate, role }: { onNavigate?: () => void; role?: Role
 }
 
 function getContactName(contact: ContactUser) {
-  return `${contact.first_name} ${contact.last_name}`.trim() || "Super administrator";
+  return `${contact.first_name} ${contact.last_name}`.trim() || "Contact user";
 }
 
 function ContactDetails({ contacts, isLoading }: { contacts?: ContactUser[]; isLoading?: boolean }) {
@@ -67,7 +67,7 @@ function ContactDetails({ contacts, isLoading }: { contacts?: ContactUser[]; isL
       <p className="font-semibold text-white">Contact details</p>
       {isLoading ? <p className="mt-2">Loading contact users...</p> : null}
       {!isLoading && visibleContacts.length === 0 ? (
-        <p className="mt-2">For access or calendar support, contact your super administrator.</p>
+        <p className="mt-2">No public contact users are configured.</p>
       ) : null}
       {!isLoading && visibleContacts.length > 0 ? (
         <ul className="mt-3 space-y-3">
@@ -87,12 +87,10 @@ function ContactDetails({ contacts, isLoading }: { contacts?: ContactUser[]; isL
 
 export default function Sidebar({ mobileOpen, onClose }: { mobileOpen?: boolean; onClose?: () => void }) {
   const user = getStoredUser();
-  const isAuthenticated = !!user;
   const contactUsersQuery = useQuery({
     queryKey: ["contact-users"],
     queryFn: listContactUsers,
     staleTime: 5 * 60 * 1000,
-    enabled: isAuthenticated,
   });
 
   return (
@@ -107,7 +105,7 @@ export default function Sidebar({ mobileOpen, onClose }: { mobileOpen?: boolean;
         </div>
 
         <SidebarNav role={user?.role} />
-        {isAuthenticated ? <ContactDetails contacts={contactUsersQuery.data} isLoading={contactUsersQuery.isLoading} /> : null}
+        <ContactDetails contacts={contactUsersQuery.data} isLoading={contactUsersQuery.isLoading} />
       </aside>
 
       {mobileOpen ? (
@@ -133,7 +131,7 @@ export default function Sidebar({ mobileOpen, onClose }: { mobileOpen?: boolean;
               </button>
             </div>
             <SidebarNav onNavigate={onClose} role={user?.role} />
-            {isAuthenticated ? <ContactDetails contacts={contactUsersQuery.data} isLoading={contactUsersQuery.isLoading} /> : null}
+            <ContactDetails contacts={contactUsersQuery.data} isLoading={contactUsersQuery.isLoading} />
           </aside>
         </div>
       ) : null}

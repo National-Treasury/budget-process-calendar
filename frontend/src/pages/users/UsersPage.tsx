@@ -110,6 +110,10 @@ export default function UsersPage() {
       },
       { header: <SortableHeader label="Role" field="role" ordering={ordering} onChange={setOrdering} />, render: (row: AuthUser) => <Badge tone="neutral">{ROLE_LABELS[row.role]}</Badge> },
       {
+        header: "External contact",
+        render: (row: AuthUser) => <Badge tone={row.show_external_contact ? "success" : "neutral"}>{row.show_external_contact ? "Shown" : "Hidden"}</Badge>,
+      },
+      {
         header: "Actions",
         render: (row: AuthUser) => (
           <div className="flex flex-wrap gap-2">
@@ -227,6 +231,7 @@ export default function UsersPage() {
                   last_name: editing.last_name,
                   role: editing.role,
                   assigned_process_types: editing.assigned_process_types,
+                  show_external_contact: editing.show_external_contact,
                 }
                 : undefined
             }

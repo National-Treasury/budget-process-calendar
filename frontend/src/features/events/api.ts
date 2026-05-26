@@ -1,4 +1,4 @@
-import api, { type ApiEnvelope, type PaginatedResponse } from "../../lib/api";
+import api, { publicApi, type ApiEnvelope, type PaginatedResponse } from "../../lib/api";
 import type { CalendarEvent, EventStatus } from "../../types";
 
 export interface EventListParams {
@@ -85,8 +85,9 @@ export async function listEvents(params?: EventListParams) {
   return response.data.data;
 }
 
-export async function searchEvents(params?: EventSearchParams) {
-  const response = await api.get<ApiEnvelope<PaginatedResponse<CalendarEvent>>>("/api/v1/events/search", { params });
+export async function searchEvents(params?: EventSearchParams, options?: { publicRequest?: boolean }) {
+  const client = options?.publicRequest ? publicApi : api;
+  const response = await client.get<ApiEnvelope<PaginatedResponse<CalendarEvent>>>("/api/v1/events/search", { params });
   return response.data.data;
 }
 

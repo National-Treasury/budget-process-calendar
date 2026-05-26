@@ -6,13 +6,13 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import AllowAny
 
 from apps.audits.services import create_audit_log
 from apps.common.api_response import fail, ok
 from apps.common.pagination import StandardPagination
 from apps.common.permissions import (
     IsEditorOrAbove,
-    IsSuperAdmin,
     IsViewerOrAbove,
     ensure_process_admin_can_access_process_type,
     get_assigned_process_type_ids,
@@ -33,13 +33,18 @@ from apps.notifications.services.webhook_service import WebhookServiceInstance
 
 
 @api_view(["GET"])
-@permission_classes([IsViewerOrAbove])
+@permission_classes([AllowAny])
 def event_search(request):
     serializer = EventSearchQuerySerializer(data=request.query_params)
     serializer.is_valid(raise_exception=True)
 
+    filters = dict(serializer.validated_data)
+    if not getattr(request.user, "is_authenticated", False):
+        filters["process_category"] = "external"
+        filters.pop("process_owner", None)
+
     try:
-        queryset = EventSearchServiceInstance.search_events(serializer.validated_data)
+        queryset = EventSearchServiceInstance.search_events(filters)
     except SearchValidationError as error:
         return fail("EVENT_SEARCH_FAILED", str(error), status=status.HTTP_400_BAD_REQUEST)
     if is_process_admin_scoped(request.user):
@@ -47,7 +52,7 @@ def event_search(request):
 
     paginator = StandardPagination()
     page = paginator.paginate_queryset(queryset, request)
-    output = CalendarEventSerializer(page, many=True).data
+    output = CalendarEventSerializer(page, many=True, context={"request": request}).data
     return paginator.get_paginated_response(output)
 
 

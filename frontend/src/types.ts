@@ -10,6 +10,7 @@ export interface AuthUser {
   assigned_process_types: number[];
   assigned_process_type_names: string[];
   must_change_password: boolean;
+  show_external_contact: boolean;
   created_at: string;
 }
 

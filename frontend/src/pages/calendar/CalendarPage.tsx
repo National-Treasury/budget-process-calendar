@@ -235,18 +235,21 @@ export default function CalendarPage() {
   const unallocatedQuery = useQuery({
     queryKey: ["calendar", "unallocated", calendarQueryFilters, month],
     queryFn: () =>
-      searchEvents({
-        financial_year: filters.financial_year || undefined,
-        process_type: filters.process_type || undefined,
-        process_owner: filters.process_owner || undefined,
-        process_category: filters.process_category || undefined,
-        summary_item: filters.summary_item ? filters.summary_item === "true" : undefined,
-        is_unallocated: true,
-        unallocated_month: month,
-        ordering: "title",
-        page_size: 100,
-      }),
-    enabled: !isAnonymous && Boolean(filters.financial_year),
+      searchEvents(
+        {
+          financial_year: filters.financial_year || undefined,
+          process_type: filters.process_type || undefined,
+          process_owner: filters.process_owner || undefined,
+          process_category: filters.process_category || undefined,
+          summary_item: filters.summary_item ? filters.summary_item === "true" : undefined,
+          is_unallocated: true,
+          unallocated_month: month,
+          ordering: "title",
+          page_size: 100,
+        },
+        { publicRequest: isAnonymous },
+      ),
+    enabled: Boolean(filters.financial_year),
   });
   const moveEventMutation = useMutation({
     mutationFn: ({ eventId, startDate }: { eventId: number; startDate: string }) => moveEvent(eventId, startDate),
@@ -516,16 +519,14 @@ export default function CalendarPage() {
               </>
             )}
           </div>
-          {!isAnonymous ? (
-            <UnallocatedDatesList
-              items={visibleUnallocatedItems}
-              isLoading={unallocatedQuery.isLoading}
-              isError={unallocatedQuery.isError}
-              onRetry={() => unallocatedQuery.refetch()}
-              showProcessOwner
-              onSelectEvent={(event) => setSelectedEvent(event as CalendarEventSummary)}
-            />
-          ) : null}
+          <UnallocatedDatesList
+            items={visibleUnallocatedItems}
+            isLoading={unallocatedQuery.isLoading}
+            isError={unallocatedQuery.isError}
+            onRetry={() => unallocatedQuery.refetch()}
+            showProcessOwner={!isAnonymous}
+            onSelectEvent={(event) => setSelectedEvent(event as CalendarEventSummary)}
+          />
         </div>
       </CalendarToolbar>
 
@@ -562,8 +563,7 @@ function UnallocatedDatesList({
     <PageCard>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-treasury-700">Unknown dates</p>
-          <h2 className="mt-2 text-xl font-semibold text-slate-950">Unknown dates processes</h2>
+          <h2 className="text-xl font-semibold text-slate-950">Budget processes without specific dates occurring during the month</h2>
         </div>
         {isLoading ? <span className="text-sm text-slate-500">Loading...</span> : null}
       </div>

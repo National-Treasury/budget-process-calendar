@@ -8,8 +8,14 @@ class CalendarEventSummarySerializer(serializers.ModelSerializer):
     financial_year_locked = serializers.BooleanField(source="financial_year.is_locked", read_only=True)
     financial_year_archived = serializers.BooleanField(source="financial_year.is_archived", read_only=True)
     process_type_name = serializers.CharField(source="process_type.name", read_only=True)
-    process_owner_name = serializers.CharField(source="process_owner.name", read_only=True)
+    process_owner_name = serializers.SerializerMethodField()
     process_type_color = serializers.CharField(source="process_type.color", read_only=True, default="#64748b")
+
+    def get_process_owner_name(self, obj):
+        request = self.context.get("request")
+        if not getattr(getattr(request, "user", None), "is_authenticated", False):
+            return ""
+        return obj.process_owner.name
 
     class Meta:
         model = CalendarEvent

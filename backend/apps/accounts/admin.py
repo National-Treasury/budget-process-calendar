@@ -8,11 +8,11 @@ from .models import User
 class UserAdmin(BaseUserAdmin):
     model = User
     ordering = ("email",)
-    list_display = ("email", "first_name", "last_name", "role", "is_active", "is_staff")
-    list_filter = ("role", "is_active", "is_staff", "is_superuser")
+    list_display = ("email", "first_name", "last_name", "role", "show_external_contact", "is_active", "is_staff")
+    list_filter = ("role", "show_external_contact", "is_active", "is_staff", "is_superuser")
     fieldsets = (
         (None, {"fields": ("email", "password")}),
-        ("Personal info", {"fields": ("first_name", "last_name")}),
+        ("Personal info", {"fields": ("first_name", "last_name", "show_external_contact")}),
         (
             "Permissions",
             {
@@ -37,6 +37,7 @@ class UserAdmin(BaseUserAdmin):
                     "password1",
                     "password2",
                     "role",
+                    "show_external_contact",
                     "is_active",
                     "is_staff",
                 ),

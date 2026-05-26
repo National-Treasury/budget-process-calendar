@@ -53,7 +53,7 @@ class MonthlyCalendarView(CalendarBaseView):
             process_category=self._process_category(request),
             summary_item=self._parse_optional_bool(request.query_params.get("summary_item")),
         )
-        return ok(MonthlyCalendarResponseSerializer(payload).data)
+        return ok(MonthlyCalendarResponseSerializer(payload, context={"request": request}).data)
 
 
 class AnnualCalendarView(CalendarBaseView):
@@ -66,4 +66,4 @@ class AnnualCalendarView(CalendarBaseView):
             process_category=self._process_category(request),
             summary_item=self._parse_optional_bool(request.query_params.get("summary_item")),
         )
-        return ok(AnnualCalendarResponseSerializer(payload).data)
+        return ok(AnnualCalendarResponseSerializer(payload, context={"request": request}).data)

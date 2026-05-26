@@ -47,7 +47,7 @@ class ContactUserListView(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request):
-        queryset = User.objects.filter(is_active=True, role="SUPER_ADMIN").order_by("first_name", "last_name", "email", "id")
+        queryset = User.objects.filter(is_active=True, show_external_contact=True).order_by("first_name", "last_name", "email", "id")
         return ok(ContactUserSerializer(queryset, many=True).data)
 
 
@@ -146,9 +146,10 @@ def _create_or_reactivate_user(validated_data: dict, *, default_password: str) -
         existing_user.first_name = data.get("first_name", "")
         existing_user.last_name = data.get("last_name", "")
         existing_user.role = data.get("role", "VIEWER")
+        existing_user.show_external_contact = data.get("show_external_contact", False)
         existing_user.is_active = True
         existing_user.set_password(default_password)
-        existing_user.save(update_fields=["email", "first_name", "last_name", "role", "is_active", "password", "updated_at"])
+        existing_user.save(update_fields=["email", "first_name", "last_name", "role", "show_external_contact", "is_active", "password", "updated_at"])
         existing_user.assigned_process_types.set(assigned_process_types)
         return existing_user
 
