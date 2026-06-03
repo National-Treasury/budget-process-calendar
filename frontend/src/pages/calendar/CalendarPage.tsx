@@ -12,6 +12,7 @@ import CalendarLoadingState from "../../components/calendar/CalendarLoadingState
 import CalendarToolbar from "../../components/calendar/CalendarToolbar";
 import EventDetailModal from "../../components/calendar/EventDetailModal";
 import MonthNavigator from "../../components/calendar/MonthNavigator";
+import { getProcessTypeStyles } from "../../components/calendar/processTypeColors";
 import ErrorState from "../../components/ui/ErrorState";
 import PageCard from "../../components/ui/PageCard";
 import ExportButtonGroup from "../../components/reports/ExportButtonGroup";
@@ -22,7 +23,7 @@ import { listFinancialYears } from "../../features/financial-years/api";
 import { listProcessOwners } from "../../features/process-owners/api";
 import { listProcessTypes } from "../../features/process-types/api";
 import { getAccessToken, getStoredUser } from "../../lib/auth";
-import { getErrorMessage, hasRole } from "../../lib/utils";
+import { cn, getErrorMessage, hasRole } from "../../lib/utils";
 import type { CalendarAnnualResponse, CalendarEventSummary, CalendarMonthlyResponse } from "../../features/calendar/types";
 import type { CalendarEvent, FinancialYear } from "../../types";
 
@@ -97,6 +98,27 @@ function findFinancialYearForDisplayedMonth(financialYears: FinancialYear[] | un
   }
   const monthIsoDate = `${year}-${String(month).padStart(2, "0")}-01`;
   return financialYears?.find((financialYear) => financialYear.start_date <= monthIsoDate && financialYear.end_date >= monthIsoDate);
+}
+
+function getMonthToken(year: number, month: number) {
+  return year * 100 + month;
+}
+
+function getFinancialYearBoundaryTokens(financialYear: FinancialYear | undefined) {
+  if (!financialYear) {
+    return null;
+  }
+
+  const start = getYearMonthFromIsoDate(financialYear.start_date);
+  const end = getYearMonthFromIsoDate(financialYear.end_date);
+  if (!start || !end) {
+    return null;
+  }
+
+  return {
+    start: getMonthToken(start.year, start.month),
+    end: getMonthToken(end.year, end.month),
+  };
 }
 
 function unallocatedWindowMatchesMonth(windowValue: string | null | undefined, month: number) {
@@ -268,6 +290,13 @@ export default function CalendarPage() {
   const yearOptions = useMemo(() => (yearsQuery.data?.items ?? []).map((item) => ({ label: item.name, value: item.id })), [yearsQuery.data]);
   const typeOptions = useMemo(() => (typesQuery.data?.items ?? []).map((item) => ({ label: item.name, value: item.id })), [typesQuery.data]);
   const ownerOptions = useMemo(() => (ownersQuery.data?.items ?? []).map((item) => ({ label: item.name, value: item.id })), [ownersQuery.data]);
+  const visibleLegendProcessTypes = useMemo(
+    () =>
+      (typesQuery.data?.items ?? []).filter((item) =>
+        isAnonymous ? !item.name.toLowerCase().includes("internal") : true,
+      ),
+    [isAnonymous, typesQuery.data?.items],
+  );
   const processCategoryOptions = isAnonymous
     ? [{ label: "External", value: "external" }]
     : [
@@ -282,8 +311,12 @@ export default function CalendarPage() {
     () => findFinancialYearForDisplayedMonth(yearsQuery.data?.items, year, month),
     [month, year, yearsQuery.data?.items],
   );
+  const displayedFinancialYearBounds = useMemo(
+    () => getFinancialYearBoundaryTokens(displayedFinancialYear),
+    [displayedFinancialYear],
+  );
   const financialYearNote = displayedFinancialYear
-    ? `Follows the visible month: ${getMonthLabel(year, month)} falls in ${displayedFinancialYear.name}.`
+    ? ``
     : undefined;
   const filteredMonthlyData = useMemo(
     () => (monthlyQuery.data ? applyCalendarFiltersToMonthlyData(monthlyQuery.data, filters) : undefined),
@@ -336,11 +369,23 @@ export default function CalendarPage() {
 
   function navigateMonth(delta: number) {
     const nextMonth = shiftMonth(year, month, delta);
+    const nextToken = getMonthToken(nextMonth.year, nextMonth.month);
+    if (displayedFinancialYearBounds) {
+      if (delta < 0 && nextToken < displayedFinancialYearBounds.start) {
+        return;
+      }
+      if (delta > 0 && nextToken > displayedFinancialYearBounds.end) {
+        return;
+      }
+    }
     const next = new URLSearchParams(searchParams);
     next.set("year", String(nextMonth.year));
     next.set("month", String(nextMonth.month));
     setSearchParams(next);
   }
+
+  const disablePreviousMonth = displayedFinancialYearBounds ? getMonthToken(year, month) <= displayedFinancialYearBounds.start : false;
+  const disableNextMonth = displayedFinancialYearBounds ? getMonthToken(year, month) >= displayedFinancialYearBounds.end : false;
 
   const handleRefresh = async () => {
     await Promise.all([
@@ -424,6 +469,8 @@ export default function CalendarPage() {
                   label={getMonthLabel(year, month)}
                   onPrevious={() => navigateMonth(-1)}
                   onNext={() => navigateMonth(1)}
+                  disablePrevious={disablePreviousMonth}
+                  disableNext={disableNextMonth}
                   onToday={() => {
                     const next = new URLSearchParams(searchParams);
                     const currentFinancialYear = findFinancialYearForDate(yearsQuery.data?.items, today);
@@ -446,6 +493,7 @@ export default function CalendarPage() {
             financialYears={yearOptions}
             processTypes={typeOptions}
             processOwners={ownerOptions}
+            showFinancialYear={!isAnonymous}
             showProcessOwner={!isAnonymous}
             showProcessCategory={!isAnonymous}
             financialYearNote={financialYearNote}
@@ -455,7 +503,7 @@ export default function CalendarPage() {
             onReset={resetFilters}
           />
           
-          <CalendarLegend processTypes={typesQuery.data?.items ?? []} />
+          <CalendarLegend processTypes={visibleLegendProcessTypes} />
           {dragFeedback ? (
             <PageCard className="border border-slate-200 bg-slate-50/80 text-sm text-slate-700">{dragFeedback}</PageCard>
           ) : null}
@@ -567,33 +615,46 @@ function UnallocatedDatesList({
         </div>
         {isLoading ? <span className="text-sm text-slate-500">Loading...</span> : null}
       </div>
-      {!isLoading && !items.length ? (
-        <p className="mt-4 rounded-2xl border border-dashed border-slate-300 px-4 py-4 text-sm text-slate-500">
-          No unknown dates processes match the current month and filters.
-        </p>
-      ) : null}
       {items.length ? (
         <div className="mt-4 grid gap-3">
-          {items.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => onSelectEvent(item)}
-              className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-left transition hover:border-treasury-200 hover:bg-treasury-50/40"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="font-semibold text-slate-950">{item.title}</p>
-                  <p className="mt-1 text-sm text-slate-600">{item.unallocated_window || "Date not allocated"}</p>
-                  {item.description ? <p className="mt-1 line-clamp-2 text-sm text-slate-500">{item.description}</p> : null}
+          {items.map((item) => {
+            const { style, isDarkText } = getProcessTypeStyles(item.process_type_color);
+
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onSelectEvent(item)}
+                className="group relative rounded-3xl border border-slate-200 bg-white p-5 text-left transition-all hover:border-treasury-200 hover:shadow-xl hover:shadow-treasury-500/5 active:scale-[0.99]"
+              >
+                <div
+                  className="absolute left-0 top-0 h-full w-1.5 rounded-l-3xl opacity-80"
+                  style={{ backgroundColor: style.backgroundColor }}
+                />
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={cn(
+                          "rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider",
+                          isDarkText ? "text-slate-900" : "text-white",
+                        )}
+                        style={style}
+                      >
+                        {item.process_type_name}
+                      </span>
+                    </div>
+                    <p className="mt-2 font-semibold text-slate-950 transition-colors group-hover:text-treasury-700">{item.title}</p>
+                    <p className="mt-1 text-sm text-slate-600">{item.unallocated_window || "Date not allocated"}</p>
+                    {item.description ? <p className="mt-1 line-clamp-2 text-sm text-slate-500">{item.description}</p> : null}
+                  </div>
+                  {/* <div className="text-right text-xs font-semibold text-slate-500">
+                    {showProcessOwner ? <p className="mt-1">{item.process_owner_name}</p> : null}
+                  </div> */}
                 </div>
-                <div className="text-right text-xs font-semibold text-slate-500">
-                  <p>{item.process_type_name}</p>
-                  {showProcessOwner ? <p className="mt-1">{item.process_owner_name}</p> : null}
-                </div>
-              </div>
-            </button>
-          ))}
+              </button>
+            );
+          })}
         </div>
       ) : null}
     </PageCard>

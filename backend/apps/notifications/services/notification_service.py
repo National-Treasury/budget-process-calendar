@@ -9,7 +9,7 @@ from django.core.mail import EmailMultiAlternatives
 from django.utils import timezone
 
 from apps.events.models import CalendarEvent
-from apps.notifications.models import NotificationItem
+from apps.notifications.models import NotificationItem, NotificationPreferences
 from apps.notifications.services.email_templates import EmailTemplateServiceInstance
 
 logger = logging.getLogger(__name__)
@@ -45,7 +45,7 @@ class NotificationService:
         return items
 
     @classmethod
-    def _get_due_soon_events(cls, *, reference_date: date):
+    def _get_due_soon_events(cls, *, reference_date: date, reminder_days: int):
         events = (
             CalendarEvent.objects.select_related("financial_year", "process_owner")
             .filter(status__in=cls.ACTIVE_STATUSES, start_date__gte=reference_date)
@@ -54,7 +54,7 @@ class NotificationService:
         return list(
             event
             for event in events
-            if event.start_date - timedelta(days=max(event.reminder_days, 0)) == reference_date
+            if event.start_date - timedelta(days=max(reminder_days, 0)) == reference_date
         )
 
     @staticmethod
@@ -122,6 +122,26 @@ class NotificationService:
             html=rendered.html,
         )
 
+    @staticmethod
+    def get_or_create_preferences(*, user) -> NotificationPreferences:
+        preferences, _ = NotificationPreferences.objects.get_or_create(user=user)
+        return preferences
+
+    @staticmethod
+    def _is_within_quiet_hours(*, preferences: NotificationPreferences, current_time) -> bool:
+        if not preferences.quiet_hours_start or not preferences.quiet_hours_end:
+            return False
+
+        current_clock = current_time.timetz().replace(tzinfo=None)
+        start = preferences.quiet_hours_start
+        end = preferences.quiet_hours_end
+
+        if start == end:
+            return True
+        if start < end:
+            return start <= current_clock < end
+        return current_clock >= start or current_clock < end
+
     @classmethod
     def dispatch_scheduled_notifications(cls, *, reference_date: date | None = None) -> dict:
         target_date = reference_date or date.today()
@@ -133,9 +153,6 @@ class NotificationService:
             .prefetch_related("assigned_process_types")
             .order_by("id")
         )
-        all_due_soon_events = cls._get_due_soon_events(
-            reference_date=target_date,
-        )
         users_processed = 0
         emails_attempted = 0
         emails_sent = 0
@@ -146,48 +163,64 @@ class NotificationService:
 
         for user in users_qs:
             users_processed += 1
+            preferences = cls.get_or_create_preferences(user=user)
+            if not preferences.notify_on_due_soon:
+                continue
+
+            user_due_soon_events = cls._get_due_soon_events(
+                reference_date=target_date,
+                reminder_days=preferences.reminder_days_default,
+            )
             due_soon_events = [
                 event
-                for event in all_due_soon_events
+                for event in user_due_soon_events
                 if cls._event_is_relevant_to_user(event=event, user=user)
             ]
 
             due_soon_total += len(due_soon_events)
-            today_processes = [event for event in due_soon_events if event.reminder_days == 0]
-            upcoming_processes = [event for event in due_soon_events if event.reminder_days > 0]
+            today_processes = [event for event in due_soon_events if preferences.reminder_days_default == 0]
+            upcoming_processes = [event for event in due_soon_events if preferences.reminder_days_default > 0]
             today_processes_total += len(today_processes)
             upcoming_processes_total += len(upcoming_processes)
 
             if due_soon_events:
                 grouped_key = f"digest:reminder-days:{target_date.isoformat()}"
                 if not cls._has_notification_item(user_id=user.id, grouped_key=grouped_key):
-                    emails_attempted += 1
-                    delivered = cls._send_templated_email(
-                        recipient=user.email,
-                        template_type="NOTIFICATION_DIGEST",
-                        context={
-                            "digest_label": "Reminder Digest",
-                            "reference_date": target_date.isoformat(),
-                            "today_events": today_processes,
-                            "upcoming_events": upcoming_processes,
-                            "dashboard_url": getattr(settings, "APP_DASHBOARD_URL", "http://localhost:5173/dashboard"),
-                        },
+                    can_send_now = not cls._is_within_quiet_hours(
+                        preferences=preferences,
+                        current_time=timezone.localtime(),
                     )
-                    if delivered:
-                        emails_sent += 1
-                        digests_sent += 1
-                    cls._create_scheduler_notification_item(
-                        user_id=user.id,
-                        grouped_key=grouped_key,
-                        title="Reminder digest",
-                        message=f"{len(today_processes)} today's processes, {len(upcoming_processes)} upcoming processes.",
-                        metadata={
-                            "today_process_count": len(today_processes),
-                            "upcoming_process_count": len(upcoming_processes),
-                            "event_ids": [event.id for event in due_soon_events],
-                            "reference_date": target_date.isoformat(),
-                        },
-                    )
+
+                    if preferences.email_enabled and can_send_now:
+                        emails_attempted += 1
+                        delivered = cls._send_templated_email(
+                            recipient=user.email,
+                            template_type="NOTIFICATION_DIGEST",
+                            context={
+                                "digest_label": "Reminder Digest",
+                                "reference_date": target_date.isoformat(),
+                                "today_events": today_processes,
+                                "upcoming_events": upcoming_processes,
+                                "dashboard_url": getattr(settings, "APP_DASHBOARD_URL", "http://localhost:5173/dashboard"),
+                            },
+                        )
+                        if delivered:
+                            emails_sent += 1
+                            digests_sent += 1
+
+                    if preferences.in_app_enabled:
+                        cls._create_scheduler_notification_item(
+                            user_id=user.id,
+                            grouped_key=grouped_key,
+                            title="Reminder digest",
+                            message=f"{len(today_processes)} today's processes, {len(upcoming_processes)} upcoming processes.",
+                            metadata={
+                                "today_process_count": len(today_processes),
+                                "upcoming_process_count": len(upcoming_processes),
+                                "event_ids": [event.id for event in due_soon_events],
+                                "reference_date": target_date.isoformat(),
+                            },
+                        )
 
         return {
             "run_at": datetime.now(UTC).isoformat(),
@@ -274,6 +307,7 @@ class NotificationService:
             if not user:
                 skipped_count += 1
                 continue
+            preferences = cls.get_or_create_preferences(user=user)
 
             user_email = user.email or ""
 
@@ -301,7 +335,7 @@ class NotificationService:
                 existing.save(update_fields=["batch_count", "message", "metadata", "updated_at"])
                 grouped_count += 1
                 continue
-            else:
+            elif preferences.in_app_enabled:
                 NotificationItem.objects.create(
                     user_id=user_id,
                     event=event,
@@ -313,7 +347,10 @@ class NotificationService:
                 )
                 created_count += 1
 
-            if user_email:
+            if user_email and preferences.email_enabled and not cls._is_within_quiet_hours(
+                preferences=preferences,
+                current_time=timezone.localtime(),
+            ):
                 effective_recipient = forced_recipient or user_email
                 normalized_recipient = effective_recipient.strip().lower()
                 if not normalized_recipient or normalized_recipient in emailed_recipients:
@@ -327,6 +364,7 @@ class NotificationService:
                         "changed_fields": labels,
                         "change_items": change_items,
                         "changed_by_email": getattr(changed_by, "email", ""),
+                        "include_changed_by": getattr(user, "role", "") != "VIEWER",
                         "dashboard_url": getattr(settings, "APP_DASHBOARD_URL", "http://localhost:5173/dashboard"),
                     },
                 )

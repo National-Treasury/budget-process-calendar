@@ -1,6 +1,10 @@
+from datetime import timedelta
+
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.calendar_master.models import FinancialYear, Holiday
+from apps.calendar_master.services.holiday_service import calculate_observed_date
 from apps.events.models import CalendarEvent
 
 
@@ -52,10 +56,20 @@ class WorkflowService:
         # Saturday = 5, Sunday = 6
         if dt.weekday() >= 5:
             raise WorkflowValidationError(f"Processes cannot be scheduled on weekends ({dt.strftime('%A')}).")
-        
-        if Holiday.objects.filter(date=dt, is_public_holiday=True).exists():
-            holiday = Holiday.objects.get(date=dt, is_public_holiday=True)
-            raise WorkflowValidationError(f"Processes cannot be scheduled on a public holiday ({holiday.name}).")
+
+        candidate_holidays = Holiday.objects.filter(
+            is_public_holiday=True,
+        ).filter(
+            Q(date=dt) | Q(observed_date=dt) | Q(date=dt - timedelta(days=1))
+        )
+        for holiday in candidate_holidays:
+            observed_date = calculate_observed_date(holiday.date, holiday.is_public_holiday, holiday.observed_date)
+            if holiday.date == dt:
+                raise WorkflowValidationError(f"Processes cannot be scheduled on a public holiday ({holiday.name}).")
+            if observed_date == dt:
+                raise WorkflowValidationError(
+                    f"Processes cannot be scheduled on a public holiday (due to {holiday.name} falling on Sunday)."
+                )
 
     @classmethod
     def validate_not_past_date(cls, dt, actor=None):

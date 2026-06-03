@@ -1,13 +1,16 @@
 import secrets
 import string
+from datetime import timedelta
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.views import APIView
+from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from apps.common.api_response import ok
@@ -23,6 +26,9 @@ from .serializers import (
     ContactUserSerializer,
     ForgotPasswordSerializer,
     LoginSerializer,
+    RegisterSerializer,
+    ResendVerificationCodeSerializer,
+    VerifyEmailCodeSerializer,
     UserCreateSerializer,
     UserSerializer,
     UserUpdateSerializer,
@@ -36,6 +42,165 @@ class LoginView(TokenObtainPairView):
 
 class RefreshView(TokenRefreshView):
     permission_classes = [AllowAny]
+
+
+class RegisterView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = RegisterSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        validated = serializer.validated_data
+        email = validated["email"]
+        verification_code = _generate_verification_code()
+        expires_at = timezone.now() + timedelta(minutes=15)
+
+        with transaction.atomic():
+            existing_user = User.objects.select_for_update().filter(email__iexact=email).first()
+            if existing_user and existing_user.is_active:
+                raise ValidationError({"email": "A user with this email already exists."})
+
+            if existing_user:
+                existing_user.first_name = validated["first_name"]
+                existing_user.last_name = validated.get("last_name", "")
+                existing_user.role = "VIEWER"
+                existing_user.show_external_contact = False
+                existing_user.is_active = False
+                existing_user.is_email_verified = False
+                existing_user.email_verification_code = verification_code
+                existing_user.email_verification_code_expires_at = expires_at
+                existing_user.email_verification_sent_at = timezone.now()
+                existing_user.email_verification_attempts = 0
+                existing_user.must_change_password = False
+                existing_user.set_password(validated["password"])
+                existing_user.save(
+                    update_fields=[
+                        "first_name",
+                        "last_name",
+                        "role",
+                        "show_external_contact",
+                        "is_active",
+                        "is_email_verified",
+                        "email_verification_code",
+                        "email_verification_code_expires_at",
+                        "email_verification_sent_at",
+                        "email_verification_attempts",
+                        "must_change_password",
+                        "password",
+                        "updated_at",
+                    ]
+                )
+                existing_user.assigned_process_types.clear()
+                user = existing_user
+            else:
+                user = User.objects.create_user(
+                    email=email,
+                    password=validated["password"],
+                    first_name=validated["first_name"],
+                    last_name=validated.get("last_name", ""),
+                    role="VIEWER",
+                    show_external_contact=False,
+                    is_active=False,
+                    is_email_verified=False,
+                    email_verification_code=verification_code,
+                    email_verification_code_expires_at=expires_at,
+                    email_verification_sent_at=timezone.now(),
+                    email_verification_attempts=0,
+                )
+
+        _send_verification_code_email(recipient=user.email, verification_code=verification_code, first_name=user.first_name)
+        preferences = NotificationServiceInstance.get_or_create_preferences(user=user)
+        wants_notifications = validated.get("receive_notifications", True)
+        preferences.email_enabled = wants_notifications
+        preferences.in_app_enabled = wants_notifications
+        preferences.save(update_fields=["email_enabled", "in_app_enabled", "updated_at"])
+        return ok(
+            {
+                "email": user.email,
+                "sent": True,
+                "receive_notifications": validated.get("receive_notifications", True),
+            },
+            status=201,
+        )
+
+
+class VerifyEmailCodeView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = VerifyEmailCodeSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        email = serializer.validated_data["email"]
+        code = serializer.validated_data["code"]
+        user = User.objects.filter(email__iexact=email).first()
+
+        if not user:
+            raise ValidationError({"detail": "Registration not found for this email."})
+        if user.is_email_verified:
+            return ok(_build_auth_response(user))
+        if not user.has_active_verification_code:
+            raise ValidationError({"detail": "Verification code has expired. Request a new code."})
+
+        user.email_verification_attempts += 1
+        if user.email_verification_attempts > 5:
+            user.email_verification_code = ""
+            user.email_verification_code_expires_at = None
+            user.save(update_fields=["email_verification_attempts", "email_verification_code", "email_verification_code_expires_at", "updated_at"])
+            raise ValidationError({"detail": "Too many incorrect attempts. Request a new verification code."})
+
+        if user.email_verification_code != code:
+            user.save(update_fields=["email_verification_attempts", "updated_at"])
+            raise ValidationError({"detail": "Verification code is incorrect."})
+
+        user.is_email_verified = True
+        user.is_active = True
+        user.email_verification_code = ""
+        user.email_verification_code_expires_at = None
+        user.email_verification_sent_at = None
+        user.email_verification_attempts = 0
+        user.save(
+            update_fields=[
+                "is_email_verified",
+                "is_active",
+                "email_verification_code",
+                "email_verification_code_expires_at",
+                "email_verification_sent_at",
+                "email_verification_attempts",
+                "updated_at",
+            ]
+        )
+        NotificationServiceInstance.get_or_create_preferences(user=user)
+        return ok(_build_auth_response(user))
+
+
+class ResendVerificationCodeView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = ResendVerificationCodeSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        email = serializer.validated_data["email"]
+        user = User.objects.filter(email__iexact=email).first()
+
+        if not user or user.is_email_verified:
+            return ok({"sent": True})
+
+        verification_code = _generate_verification_code()
+        user.email_verification_code = verification_code
+        user.email_verification_code_expires_at = timezone.now() + timedelta(minutes=15)
+        user.email_verification_sent_at = timezone.now()
+        user.email_verification_attempts = 0
+        user.save(
+            update_fields=[
+                "email_verification_code",
+                "email_verification_code_expires_at",
+                "email_verification_sent_at",
+                "email_verification_attempts",
+                "updated_at",
+            ]
+        )
+        _send_verification_code_email(recipient=user.email, verification_code=verification_code, first_name=user.first_name)
+        return ok({"sent": True})
 
 
 class MeView(APIView):
@@ -148,8 +313,29 @@ def _create_or_reactivate_user(validated_data: dict, *, default_password: str) -
         existing_user.role = data.get("role", "VIEWER")
         existing_user.show_external_contact = data.get("show_external_contact", False)
         existing_user.is_active = True
+        existing_user.is_email_verified = True
+        existing_user.email_verification_code = ""
+        existing_user.email_verification_code_expires_at = None
+        existing_user.email_verification_sent_at = None
+        existing_user.email_verification_attempts = 0
         existing_user.set_password(default_password)
-        existing_user.save(update_fields=["email", "first_name", "last_name", "role", "show_external_contact", "is_active", "password", "updated_at"])
+        existing_user.save(
+            update_fields=[
+                "email",
+                "first_name",
+                "last_name",
+                "role",
+                "show_external_contact",
+                "is_active",
+                "is_email_verified",
+                "email_verification_code",
+                "email_verification_code_expires_at",
+                "email_verification_sent_at",
+                "email_verification_attempts",
+                "password",
+                "updated_at",
+            ]
+        )
         existing_user.assigned_process_types.set(assigned_process_types)
         return existing_user
 
@@ -204,6 +390,19 @@ def _generate_default_password(length: int = 14) -> str:
             return password
 
 
+def _generate_verification_code(length: int = 6) -> str:
+    return "".join(secrets.choice(string.digits) for _ in range(length))
+
+
+def _build_auth_response(user: User) -> dict:
+    refresh = RefreshToken.for_user(user)
+    return {
+        "access": str(refresh.access_token),
+        "refresh": str(refresh),
+        "user": UserSerializer(user).data,
+    }
+
+
 def _send_default_password_email(*, recipient: str, default_password: str, requested_by: str) -> bool:
     return NotificationServiceInstance._send_templated_email(  # noqa: SLF001
         recipient=recipient,
@@ -213,6 +412,19 @@ def _send_default_password_email(*, recipient: str, default_password: str, reque
             "recipient_email": recipient,
             "default_password": default_password,
             "requested_by": requested_by,
+        },
+    )
+
+
+def _send_verification_code_email(*, recipient: str, verification_code: str, first_name: str) -> bool:
+    return NotificationServiceInstance._send_templated_email(  # noqa: SLF001
+        recipient=recipient,
+        template_type="EMAIL_VERIFICATION_CODE",
+        context={
+            "recipient_email": recipient,
+            "first_name": first_name,
+            "verification_code": verification_code,
+            "verify_url": getattr(settings, "APP_LOGIN_URL", "http://localhost:5173/login").replace("/login", "/verify-email"),
         },
     )
 

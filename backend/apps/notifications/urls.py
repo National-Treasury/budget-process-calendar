@@ -5,6 +5,7 @@ from apps.notifications.views import (
     NotificationDeleteView,
     NotificationMarkAllReadView,
     NotificationMarkReadView,
+    NotificationPreferencesView,
     NotificationSchedulerRunView,
     WebhookDeleteView,
     WebhookListCreateView,
@@ -14,6 +15,7 @@ from apps.notifications.views import (
 
 urlpatterns = [
     path("notifications", NotificationListView.as_view(), name="notifications-list"),
+    path("notification-preferences", NotificationPreferencesView.as_view(), name="notification-preferences"),
     path("notifications/read-all", NotificationMarkAllReadView.as_view(), name="notifications-read-all"),
     path("notifications/<int:pk>/read", NotificationMarkReadView.as_view(), name="notifications-read-one"),
     path("notifications/<int:pk>", NotificationDeleteView.as_view(), name="notifications-delete-one"),

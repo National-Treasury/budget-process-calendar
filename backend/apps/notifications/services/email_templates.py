@@ -178,6 +178,7 @@ class EmailTemplateService:
         changed_fields = [str(item) for item in context.get("changed_fields", [])]
         change_items = list(context.get("change_items", []))
         changed_by_email = str(context.get("changed_by_email", ""))
+        include_changed_by = bool(context.get("include_changed_by", True))
         dashboard_url = str(context.get("dashboard_url", "")).strip()
 
         subject = f"Significant update: {event_title}"
@@ -194,7 +195,7 @@ class EmailTemplateService:
                 text_lines.append(f"- {field_label}")
                 text_lines.append(f"  Previous value: {old_value}")
                 text_lines.append(f"  New value: {new_value}")
-        if changed_by_email:
+        if include_changed_by and changed_by_email:
             text_lines.append(f"Changed by: {changed_by_email}")
         if dashboard_url:
             text_lines.extend(["", f"Open dashboard: {dashboard_url}"])
@@ -219,7 +220,7 @@ class EmailTemplateService:
             detail_lines.append("</div>")
             body_rows.append('<p style="margin:12px 0 6px;"><strong>Detailed changes:</strong></p>')
             body_rows.append("".join(detail_lines))
-        if changed_by_email:
+        if include_changed_by and changed_by_email:
             body_rows.append(f"<p style=\"margin:0 0 6px;\"><strong>Changed by:</strong> {escape(changed_by_email)}</p>")
 
         html = self._base_html(
@@ -287,6 +288,41 @@ class EmailTemplateService:
         )
         return RenderedEmailTemplate(subject=subject, text="\n".join(text_lines), html=html)
 
+    def _render_email_verification_code(self, context: dict) -> RenderedEmailTemplate:
+        recipient_email = str(context.get("recipient_email", "")).strip()
+        first_name = str(context.get("first_name", "")).strip()
+        verification_code = str(context.get("verification_code", "")).strip()
+        verify_url = str(context.get("verify_url", "")).strip()
+        greeting_name = first_name or recipient_email or "there"
+
+        subject = "Verify your Budget Process Calendar email"
+        text_lines = [
+            f"Hello {greeting_name},",
+            "",
+            "Use this verification code to complete your registration:",
+            verification_code,
+            "",
+            "The code expires in 15 minutes.",
+        ]
+        if verify_url:
+            text_lines.extend(["", f"Complete verification: {verify_url}"])
+
+        body_rows = [
+            f"<p style=\"margin:0 0 10px;\">Hello {escape(greeting_name)},</p>",
+            "<p style=\"margin:0 0 10px;\">Use this verification code to complete your registration:</p>",
+            f"<p style=\"margin:0 0 14px;font-size:28px;font-weight:700;letter-spacing:0.18em;\">{escape(verification_code)}</p>",
+            "<p style=\"margin:0 0 10px;\">This code expires in 15 minutes.</p>",
+        ]
+
+        html = self._base_html(
+            heading="Verify your email address",
+            intro="Enter this code in the Budget Process Calendar verification screen.",
+            body_html="".join(body_rows),
+            cta_url=verify_url or None,
+            cta_label="Verify email",
+        )
+        return RenderedEmailTemplate(subject=subject, text="\n".join(text_lines), html=html)
+
     @staticmethod
     def _format_date(value) -> str:
         if isinstance(value, date):
@@ -319,6 +355,8 @@ class EmailTemplateService:
             return self._render_event_change_alert(context)
         if template_type == "DEFAULT_PASSWORD":
             return self._render_default_password(context)
+        if template_type == "EMAIL_VERIFICATION_CODE":
+            return self._render_email_verification_code(context)
         return self._render_generic_alert(context)
 
 

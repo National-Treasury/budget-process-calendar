@@ -5,7 +5,6 @@ import CrudPage from "../../components/crud/CrudPage";
 import SearchBar from "../../components/events/SearchBar";
 import EventForm from "../../components/forms/EventForm";
 import AppShell from "../../components/layout/AppShell";
-import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import PageCard from "../../components/ui/PageCard";
 import Select from "../../components/ui/Select";
@@ -32,7 +31,6 @@ export default function UnallocatedEventsPage() {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<CalendarEvent | null>(null);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
   const [financialYearFilter, setFinancialYearFilter] = useState("");
   const [processTypeFilter, setProcessTypeFilter] = useState("");
   const [processOwnerFilter, setProcessOwnerFilter] = useState("");
@@ -42,14 +40,13 @@ export default function UnallocatedEventsPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [deferredSearch, statusFilter, financialYearFilter, processTypeFilter, processOwnerFilter, ordering]);
+  }, [deferredSearch, financialYearFilter, processTypeFilter, processOwnerFilter, ordering]);
 
   const eventsQuery = useQuery({
-    queryKey: ["events", "unallocated", deferredSearch, statusFilter, financialYearFilter, processTypeFilter, processOwnerFilter, ordering, page],
+    queryKey: ["events", "unallocated", deferredSearch, financialYearFilter, processTypeFilter, processOwnerFilter, ordering, page],
     queryFn: () =>
       searchEvents({
         q: deferredSearch || undefined,
-        status: statusFilter || undefined,
         financial_year: financialYearFilter || undefined,
         process_type: processTypeFilter || undefined,
         process_owner: processOwnerFilter || undefined,
@@ -124,12 +121,6 @@ export default function UnallocatedEventsPage() {
         render: (row: CalendarEvent) => row.process_owner_name,
       },
       {
-        header: <SortableHeader label="Status" field="status" ordering={ordering} onChange={setOrdering} />,
-        render: (row: CalendarEvent) => (
-          <Badge tone={row.status === "active" ? "success" : row.status === "draft" ? "warning" : "neutral"}>{row.status}</Badge>
-        ),
-      },
-      {
         header: "Actions",
         render: (row: CalendarEvent) =>
           canEditEvents ? (
@@ -197,18 +188,6 @@ export default function UnallocatedEventsPage() {
               value={search}
               onChange={setSearch}
               onClear={() => setSearch("")}
-            />
-            <Select
-              label="Status"
-              placeholder="All statuses"
-              options={[
-                { label: "Draft", value: "draft" },
-                { label: "Active", value: "active" },
-                { label: "Completed", value: "completed" },
-                { label: "Cancelled", value: "cancelled" },
-              ]}
-              value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value)}
             />
             <Select
               label="Financial year"

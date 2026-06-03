@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from apps.notifications.models import NotificationItem, WebhookSubscription
+from apps.notifications.models import NotificationItem, NotificationPreferences, WebhookSubscription
 
 
 class WebhookSubscriptionSerializer(serializers.ModelSerializer):
@@ -57,3 +57,20 @@ class NotificationItemSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = fields
+
+
+class NotificationPreferencesSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = NotificationPreferences
+        fields = [
+            "email_enabled",
+            "in_app_enabled",
+            "reminder_days_default",
+            "digest_frequency",
+            "notify_on_due_soon",
+            "quiet_hours_start",
+            "quiet_hours_end",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["created_at", "updated_at"]

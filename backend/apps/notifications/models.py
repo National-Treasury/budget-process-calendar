@@ -17,8 +17,6 @@ class NotificationPreferences(models.Model):
     reminder_days_default = models.PositiveIntegerField(default=3)
     digest_frequency = models.CharField(max_length=20, choices=DIGEST_FREQUENCY_CHOICES, default="realtime")
     notify_on_due_soon = models.BooleanField(default=True)
-    notify_on_overdue = models.BooleanField(default=True)
-    notify_on_status_change = models.BooleanField(default=True)
     quiet_hours_start = models.TimeField(null=True, blank=True)
     quiet_hours_end = models.TimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

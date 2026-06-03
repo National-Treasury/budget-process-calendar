@@ -63,6 +63,7 @@ class CalendarEventWriteSerializer(serializers.ModelSerializer):
             try:
                 if not instance or end_date != instance.end_date:
                     WorkflowService.validate_not_past_date(end_date, actor=actor)
+                WorkflowService.validate_workday(end_date)
             except ValueError as e:
                 raise serializers.ValidationError({"end_date": str(e)})
 

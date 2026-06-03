@@ -72,11 +72,11 @@ export default function ExportButtonGroup({ filters }: ExportButtonGroupProps) {
       run: () => exportOverdueMutation.mutateAsync(filters),
     },
     {
-      label: "Summary items CSV",
+      label: "Key processes CSV",
       run: () => exportSummaryItemsCsvMutation.mutateAsync(filters),
     },
     {
-      label: "Summary items Excel",
+      label: "Key processes Excel",
       run: () => exportSummaryItemsXlsxMutation.mutateAsync(filters),
     },
   ];

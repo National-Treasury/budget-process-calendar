@@ -21,6 +21,7 @@ class UserSerializer(serializers.ModelSerializer):
             "assigned_process_type_names",
             "must_change_password",
             "show_external_contact",
+            "is_email_verified",
             "created_at",
         ]
 
@@ -85,6 +86,16 @@ class LoginSerializer(TokenObtainPairSerializer):
     username_field = User.EMAIL_FIELD
 
     def validate(self, attrs):
+        email = User.objects.normalize_email(str(attrs.get("email", "")).strip())
+        existing_user = User.objects.filter(email__iexact=email).first()
+        if existing_user and not existing_user.is_email_verified:
+            raise serializers.ValidationError(
+                {
+                    "code": "email_not_verified",
+                    "detail": "Your email address has not been verified yet.",
+                    "email": email,
+                }
+            )
         data = super().validate(attrs)
         data["user"] = UserSerializer(self.user).data
         return data
@@ -101,3 +112,36 @@ class ChangePasswordSerializer(serializers.Serializer):
     def validate_new_password(self, value):
         validate_password(value, self.context["request"].user)
         return value
+
+
+class RegisterSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    first_name = serializers.CharField(max_length=150)
+    last_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
+    password = serializers.CharField(write_only=True)
+    receive_notifications = serializers.BooleanField(required=False, default=True)
+
+    def validate_email(self, value):
+        email = User.objects.normalize_email(value.strip())
+        if User.objects.filter(email__iexact=email, is_active=True).exists():
+            raise serializers.ValidationError("A user with this email already exists.")
+        return email
+
+    def validate_password(self, value):
+        validate_password(value)
+        return value
+
+
+class VerifyEmailCodeSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    code = serializers.CharField(min_length=6, max_length=6)
+
+    def validate_code(self, value):
+        normalized = value.strip()
+        if not normalized.isdigit():
+            raise serializers.ValidationError("Enter the 6-digit verification code.")
+        return normalized
+
+
+class ResendVerificationCodeSerializer(serializers.Serializer):
+    email = serializers.EmailField()

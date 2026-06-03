@@ -23,25 +23,24 @@ function getLocalIsoDate(value: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-function getMonthsBetween(start: Date, end: Date) {
-  const months: Array<{ year: number; month: number }> = [];
-  const cursor = new Date(start.getFullYear(), start.getMonth(), 1);
-  const endMonth = new Date(end.getFullYear(), end.getMonth(), 1);
-
-  while (cursor <= endMonth) {
-    months.push({
-      year: cursor.getFullYear(),
-      month: cursor.getMonth() + 1,
-    });
-    cursor.setMonth(cursor.getMonth() + 1);
-  }
-
-  return months;
+function isSubmissionOrCirculationEvent(event: CalendarEventSummary) {
+  const searchableText = [event.title, event.description, event.process_type_name].join(" ").toLowerCase();
+  return (
+    searchableText.includes("submission") ||
+    searchableText.includes("submit") ||
+    searchableText.includes("circulation") ||
+    searchableText.includes("circulate") ||
+    searchableText.includes("circular")
+  );
 }
 
-function isSubmissionEvent(event: CalendarEventSummary) {
-  const searchableText = [event.title, event.description, event.process_type_name].join(" ").toLowerCase();
-  return searchableText.includes("submission") || searchableText.includes("submit");
+function isCurrentMonthSummaryEvent(event: CalendarEventSummary, feedDate: string, currentYear: number, currentMonth: number) {
+  if (!event.summary_item) {
+    return false;
+  }
+
+  const [year, month] = feedDate.split("-").map(Number);
+  return year === currentYear && month === currentMonth;
 }
 
 export default function ViewerDashboard() {
@@ -49,27 +48,33 @@ export default function ViewerDashboard() {
   const isAnonymous = !getStoredUser();
   const now = new Date();
   const today = getLocalIsoDate(now);
-  const endDate = new Date(now);
-  endDate.setMonth(endDate.getMonth() + 3);
+  const endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
   const upcomingEndDate = getLocalIsoDate(endDate);
   const currentYear = now.getFullYear();
   const currentMonth = now.getMonth() + 1;
-  const upcomingMonths = getMonthsBetween(now, endDate);
 
   const upcomingQuery = useQuery({
     queryKey: ["dashboard", "upcoming-events", today, upcomingEndDate],
     queryFn: async () => {
-      const monthlyData = await Promise.all(
-        upcomingMonths.map((month) => getMonthlyCalendar({ year: month.year, month: month.month, process_category: "external" }, { publicRequest: true })),
+      const monthlyData = await getMonthlyCalendar(
+        { year: currentYear, month: currentMonth, process_category: "external" },
+        { publicRequest: true },
       );
-
       const byEventId = new Map<number, ViewerUpcomingEvent>();
-      const allDays = monthlyData.flatMap((monthData) => monthData.days);
+      const allDays = monthlyData.days;
 
       allDays.forEach((day) => {
         day.events.forEach((event) => {
           const feedDate = event.start_date || day.date;
-          if (!feedDate || feedDate < today || feedDate > upcomingEndDate || !isSubmissionEvent(event)) {
+          if (!feedDate || feedDate < today || feedDate > upcomingEndDate) {
+            return;
+          }
+
+          const includeEvent =
+            isCurrentMonthSummaryEvent(event, feedDate, currentYear, currentMonth) ||
+            (!event.summary_item && isSubmissionOrCirculationEvent(event));
+
+          if (!includeEvent) {
             return;
           }
 
@@ -107,8 +112,7 @@ export default function ViewerDashboard() {
               <span className="text-treasury-gold">Process Calendar</span>
             </h1>
             <p className="mt-3 text-sm font-medium leading-6 text-treasury-50/80 md:text-base">
-              Stay informed about critical budget milestones, departmental processes, and official public holidays.
-              View the complete schedule and track upcoming deadlines through our public transparency portal.
+              Stay informed about critical processes, timelines, and key decision points in the budget process. View the complete and periodically updated budget processes and track upcoming timelines through our public transparency portal.
             </p>
             
             <div className="mt-6 flex flex-wrap gap-3">
@@ -125,10 +129,10 @@ export default function ViewerDashboard() {
           <div className="hidden lg:block lg:w-64">
             {activeYear && (
               <div className="rounded-xl border border-white/10 bg-white/5 p-5">
-                <span className="text-xs font-bold text-treasury-gold">Current Cycle</span>
+                <span className="text-xs font-bold text-treasury-gold">Financial Year</span>
                 <p className="mt-2 text-2xl font-bold">{activeYear.name}</p>
                 <div className="mt-3 flex items-center justify-between text-xs font-bold text-treasury-50/60">
-                  <span>Starts: {formatDate(activeYear.start_date)}</span>
+                  <span>{formatDate(activeYear.start_date)} - {formatDate(activeYear.end_date)}</span>
                 </div>
               </div>
             )}
@@ -174,11 +178,6 @@ export default function ViewerDashboard() {
                           ) : null}
                         </div>
                       </div>
-                      <div className="flex items-center gap-3">
-                        <Badge tone={event.status === "completed" ? "success" : "neutral"} className="capitalize">
-                          {event.status}
-                        </Badge>
-                      </div>
                     </div>
                   </PageCard>
                 );
@@ -186,7 +185,7 @@ export default function ViewerDashboard() {
             </div>
           ) : (
             <div className="rounded-3xl border-2 border-dashed border-slate-200 bg-slate-50/50 p-12 text-center">
-              <p className="text-slate-500 font-medium">No upcoming submissions found for the next 3 months.</p>
+              <p className="text-slate-500 font-medium">No upcoming activities found for the current month.</p>
             </div>
           )}
         </div>

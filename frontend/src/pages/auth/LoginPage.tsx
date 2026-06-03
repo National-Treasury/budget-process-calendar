@@ -69,6 +69,10 @@ export default function LoginPage() {
             <Link className="block text-center text-sm font-medium text-treasury-700 hover:text-treasury-900" to="/forgot-password">
               Forgot password?
             </Link>
+
+            <Link className="block text-center text-sm font-medium text-treasury-700 hover:text-treasury-900" to="/register">
+              Create an account
+            </Link>
           </form>
           </div>
         </section>

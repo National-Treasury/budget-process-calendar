@@ -62,7 +62,10 @@ export default function Header({ onOpenSidebar }: { onOpenSidebar?: MouseEventHa
           </>
         </div>
       ) : (
-        <div className="flex justify-end">
+        <div className="flex justify-end gap-3">
+          <Button variant="ghost" onClick={() => navigate("/register")}>
+            Register
+          </Button>
           <Button onClick={() => navigate("/login")}>Log In</Button>
         </div>
       )}

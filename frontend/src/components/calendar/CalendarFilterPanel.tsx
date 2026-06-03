@@ -16,6 +16,7 @@ export default function CalendarFilterPanel({
   financialYears,
   processTypes,
   processOwners,
+  showFinancialYear = true,
   showProcessOwner = true,
   showProcessCategory = true,
   financialYearNote,
@@ -31,6 +32,7 @@ export default function CalendarFilterPanel({
   financialYears: SelectOption[];
   processTypes: SelectOption[];
   processOwners: SelectOption[];
+  showFinancialYear?: boolean;
   showProcessOwner?: boolean;
   showProcessCategory?: boolean;
   financialYearNote?: string;
@@ -41,18 +43,20 @@ export default function CalendarFilterPanel({
 }) {
   return (
     <PageCard className="grid gap-4 md:grid-cols-3 xl:grid-cols-6">
-      <div>
-        <Select
-          label="Financial year"
-          placeholder="All financial years"
-          options={financialYears}
-          value={values.financial_year}
-          onChange={(event) => onChange("financial_year", event.target.value)}
-        />
-        {financialYearNote ? (
-          <p className="mt-2 text-xs font-medium leading-5 text-slate-500">{financialYearNote}</p>
-        ) : null}
-      </div>
+      {showFinancialYear ? (
+        <div>
+          <Select
+            label="Financial year"
+            placeholder="All financial years"
+            options={financialYears}
+            value={values.financial_year}
+            onChange={(event) => onChange("financial_year", event.target.value)}
+          />
+          {financialYearNote ? (
+            <p className="mt-2 text-xs font-medium leading-5 text-slate-500">{financialYearNote}</p>
+          ) : null}
+        </div>
+      ) : null}
       <Select
         label="Process type"
         placeholder="All process types"
@@ -80,11 +84,10 @@ export default function CalendarFilterPanel({
         />
       ) : null}
       <Select
-        label="Summary items"
-        placeholder="All items"
+        label="Processes"
         options={[
-          { label: "Summary only", value: "true" },
-          { label: "Exclude summary", value: "false" },
+          { label: "View all processes", value: "" },
+          { label: "View key processes", value: "true" },
         ]}
         value={values.summary_item}
         onChange={(event) => onChange("summary_item", event.target.value)}

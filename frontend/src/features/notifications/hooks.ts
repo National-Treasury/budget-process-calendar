@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { deleteNotification, listNotifications, markAllNotificationsRead, markNotificationRead } from "./api";
+import { deleteNotification, getNotificationPreferences, listNotifications, markAllNotificationsRead, markNotificationRead, updateNotificationPreferences } from "./api";
 
 export function useNotifications(params?: { page?: number; page_size?: number }) {
   return useQuery({
@@ -34,6 +34,27 @@ export function useDeleteNotification() {
     mutationFn: (id: number) => deleteNotification(id),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["notifications"] });
+    },
+  });
+}
+
+export function useNotificationPreferences() {
+  return useQuery({
+    queryKey: ["notification-preferences"],
+    queryFn: getNotificationPreferences,
+  });
+}
+
+export function useUpdateNotificationPreferences() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: updateNotificationPreferences,
+    meta: {
+      successMessage: "Notification preferences saved successfully.",
+      errorMessage: "Unable to save notification preferences.",
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["notification-preferences"] });
     },
   });
 }

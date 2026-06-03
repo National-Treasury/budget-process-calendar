@@ -1,10 +1,25 @@
 from django.urls import path
 
-from .views import ChangePasswordView, ContactUserListView, ForgotPasswordView, LoginView, MeView, RefreshView, UserDetailView, UserListView
+from .views import (
+    ChangePasswordView,
+    ContactUserListView,
+    ForgotPasswordView,
+    LoginView,
+    MeView,
+    RefreshView,
+    RegisterView,
+    ResendVerificationCodeView,
+    UserDetailView,
+    UserListView,
+    VerifyEmailCodeView,
+)
 
 
 urlpatterns = [
     path("login", LoginView.as_view(), name="login"),
+    path("register", RegisterView.as_view(), name="register"),
+    path("verify-email-code", VerifyEmailCodeView.as_view(), name="verify-email-code"),
+    path("resend-verification-code", ResendVerificationCodeView.as_view(), name="resend-verification-code"),
     path("refresh", RefreshView.as_view(), name="refresh"),
     path("forgot-password", ForgotPasswordView.as_view(), name="forgot-password"),
     path("change-password", ChangePasswordView.as_view(), name="change-password"),

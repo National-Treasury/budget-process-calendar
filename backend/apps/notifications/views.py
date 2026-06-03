@@ -8,6 +8,7 @@ from apps.common.permissions import IsCalendarAdmin, IsViewerOrAbove
 from apps.notifications.models import WebhookSubscription
 from apps.notifications.serializers import (
     NotificationItemSerializer,
+    NotificationPreferencesSerializer,
     WebhookSubscriptionSerializer,
     WebhookTestRequestSerializer,
 )
@@ -83,6 +84,21 @@ class NotificationListView(APIView):
         response = paginator.get_paginated_response(NotificationItemSerializer(page, many=True).data)
         response.data["data"]["unread_count"] = NotificationServiceInstance.count_unread_in_app_notifications(user=request.user)
         return response
+
+
+class NotificationPreferencesView(APIView):
+    permission_classes = [IsViewerOrAbove]
+
+    def get(self, request):
+        preferences = NotificationServiceInstance.get_or_create_preferences(user=request.user)
+        return ok(NotificationPreferencesSerializer(preferences).data)
+
+    def patch(self, request):
+        preferences = NotificationServiceInstance.get_or_create_preferences(user=request.user)
+        serializer = NotificationPreferencesSerializer(preferences, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return ok(serializer.data)
 
 
 class NotificationMarkReadView(APIView):

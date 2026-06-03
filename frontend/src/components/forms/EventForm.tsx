@@ -58,6 +58,7 @@ export default function EventForm({
     register,
     handleSubmit,
     reset,
+    setValue,
     watch,
     formState: { errors },
   } = useForm<EventFormValues>({
@@ -101,6 +102,12 @@ export default function EventForm({
 
   const isUnallocated = watch("is_unallocated");
   const selectedStartDate = watch("start_date");
+  const startDateRegistration = register("start_date", {
+    onChange: (event) => {
+      const nextStartDate = event.target.value;
+      setValue("end_date", nextStartDate, { shouldDirty: true, shouldValidate: true });
+    },
+  });
 
   return (
     <form
@@ -138,7 +145,7 @@ export default function EventForm({
         disabled={isUnallocated}
         min={allowPastDates ? undefined : minimumProcessDateIso}
         error={errors.start_date?.message ?? (isWeekendIso(selectedStartDate) ? "Processes cannot be scheduled on weekends." : undefined)}
-        {...register("start_date")}
+        {...startDateRegistration}
       />
       <Input
         label="End date"

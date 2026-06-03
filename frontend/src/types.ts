@@ -11,6 +11,7 @@ export interface AuthUser {
   assigned_process_type_names: string[];
   must_change_password: boolean;
   show_external_contact: boolean;
+  is_email_verified: boolean;
   created_at: string;
 }
 
@@ -122,6 +123,18 @@ export interface InAppNotificationItem {
   metadata: Record<string, unknown>;
   event: number | null;
   event_title: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface NotificationPreferences {
+  email_enabled: boolean;
+  in_app_enabled: boolean;
+  reminder_days_default: number;
+  digest_frequency: "realtime" | "daily" | "weekly";
+  notify_on_due_soon: boolean;
+  quiet_hours_start: string | null;
+  quiet_hours_end: string | null;
   created_at: string;
   updated_at: string;
 }

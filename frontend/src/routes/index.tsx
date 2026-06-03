@@ -3,8 +3,10 @@ import ProtectedRoute from "./ProtectedRoute";
 import PasswordChangeGate from "./PasswordChangeGate";
 import SuperAdminRoute from "./SuperAdminRoute";
 import LoginPage from "../pages/auth/LoginPage";
+import RegisterPage from "../pages/auth/RegisterPage";
 import ChangePasswordPage from "../pages/auth/ChangePasswordPage";
 import ForgotPasswordPage from "../pages/auth/ForgotPasswordPage";
+import VerifyEmailPage from "../pages/auth/VerifyEmailPage";
 import EventsPage from "../pages/events/EventsPage";
 import UnallocatedEventsPage from "../pages/events/UnallocatedEventsPage";
 import BulkUploadPage from "../pages/events/BulkUploadPage";
@@ -34,6 +36,14 @@ export const router = createBrowserRouter([
   {
     path: "/forgot-password",
     element: <ForgotPasswordPage />,
+  },
+  {
+    path: "/register",
+    element: <RegisterPage />,
+  },
+  {
+    path: "/verify-email",
+    element: <VerifyEmailPage />,
   },
   {
     path: "/",
@@ -115,14 +125,7 @@ export const router = createBrowserRouter([
       },
       { path: "/users", element: <UsersPage /> },
       { path: "/help", element: <HelpPage /> },
-      {
-        path: "/notifications",
-        element: (
-          <SuperAdminRoute>
-            <NotificationsPage />
-          </SuperAdminRoute>
-        ),
-      },
+      { path: "/notifications", element: <NotificationsPage /> },
       {
         path: "/settings/webhooks",
         element: (
