@@ -129,7 +129,7 @@ def _build_column_map(sheet, *, allocated: bool) -> tuple[dict[str, int], int, b
             column_map["division"] = index
         elif key == "reminder":
             column_map["reminder"] = index
-        elif key in {"internalorexternal", "internalexternal", "externalorinternal", "ie", "iore", "processcategory", "category"}:
+        elif key in {"internalorexternal", "internalexternal", "externalorinternal", "ie", "iore", "intext", "processcategory", "category"}:
             column_map["process_category"] = index
         elif key in {"summ", "summary", "summaryitem", "keyprocess", "keyprocesses"}:
             column_map["summary_item"] = index
@@ -146,7 +146,7 @@ def _build_column_map(sheet, *, allocated: bool) -> tuple[dict[str, int], int, b
             column_map["cd"] = index
         elif key == "division":
             column_map["division"] = index
-        elif key in {"internalorexternal", "internalexternal", "externalorinternal", "ie", "iore", "processcategory", "category"}:
+        elif key in {"internalorexternal", "internalexternal", "externalorinternal", "ie", "iore", "intext", "processcategory", "category"}:
             column_map["process_category"] = index
         elif key in {"summ", "summary", "summaryitem", "keyprocess", "keyprocesses"}:
             column_map["summary_item"] = index
