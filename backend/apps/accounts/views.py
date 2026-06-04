@@ -51,7 +51,7 @@ class RegisterView(APIView):
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         validated = serializer.validated_data
-        email = validated["email"]
+        email = User.objects.normalize_email_address(validated["email"])
         verification_code = _generate_verification_code()
         expires_at = timezone.now() + timedelta(minutes=15)
 
@@ -296,7 +296,7 @@ class UserListView(APIView):
 def _create_or_reactivate_user(validated_data: dict, *, default_password: str) -> User:
     data = dict(validated_data)
     assigned_process_types = data.pop("assigned_process_types", [])
-    email = User.objects.normalize_email(str(data["email"]).strip())
+    email = User.objects.normalize_email_address(data["email"])
 
     with transaction.atomic():
         existing_user = User.objects.select_for_update().filter(email__iexact=email).first()

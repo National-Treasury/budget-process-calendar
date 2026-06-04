@@ -23,7 +23,7 @@ import { listFinancialYears } from "../../features/financial-years/api";
 import { listProcessOwners } from "../../features/process-owners/api";
 import { listProcessTypes } from "../../features/process-types/api";
 import { getAccessToken, getStoredUser } from "../../lib/auth";
-import { cn, getErrorMessage, hasRole } from "../../lib/utils";
+import { cn, getErrorMessage, hasRole, isTreasuryEmail } from "../../lib/utils";
 import type { CalendarAnnualResponse, CalendarEventSummary, CalendarMonthlyResponse } from "../../features/calendar/types";
 import type { CalendarEvent, FinancialYear } from "../../types";
 
@@ -121,6 +121,29 @@ function getFinancialYearBoundaryTokens(financialYear: FinancialYear | undefined
   };
 }
 
+function clampMonthToFinancialYear(
+  targetYear: number,
+  targetMonth: number,
+  financialYear: FinancialYear | undefined,
+): { year: number; month: number } | null {
+  const bounds = getFinancialYearBoundaryTokens(financialYear);
+  if (!bounds) {
+    return { year: targetYear, month: targetMonth };
+  }
+
+  const targetToken = getMonthToken(targetYear, targetMonth);
+  if (targetToken < bounds.start) {
+    const start = getYearMonthFromIsoDate(financialYear?.start_date ?? "");
+    return start ? { year: start.year, month: start.month } : null;
+  }
+  if (targetToken > bounds.end) {
+    const end = getYearMonthFromIsoDate(financialYear?.end_date ?? "");
+    return end ? { year: end.year, month: end.month } : null;
+  }
+
+  return { year: targetYear, month: targetMonth };
+}
+
 function unallocatedWindowMatchesMonth(windowValue: string | null | undefined, month: number) {
   if (!windowValue?.trim()) {
     return false;
@@ -198,6 +221,7 @@ export default function CalendarPage() {
   const user = getStoredUser();
   const isAuthenticated = Boolean(getAccessToken() && user);
   const isAnonymous = !isAuthenticated;
+  const isPublicView = isAnonymous || (user?.role === "VIEWER" && !isTreasuryEmail(user?.email));
   const canManageMilestones = isAuthenticated && hasRole(user?.role, ["SUPER_ADMIN", "PROCESS_ADMIN"]);
   const canUsePastDates = isAuthenticated && hasRole(user?.role, ["SUPER_ADMIN"]);
 
@@ -238,10 +262,14 @@ export default function CalendarPage() {
       return;
     }
 
-    const displayedFinancialYear = findFinancialYearForDisplayedMonth(yearsQuery.data.items, year, month);
-    if (displayedFinancialYear && String(displayedFinancialYear.id) !== filters.financial_year) {
-      next.set("financial_year", String(displayedFinancialYear.id));
-      setSearchParams(next, { replace: true });
+    const selectedFinancialYear = yearsQuery.data.items.find((item) => String(item.id) === filters.financial_year);
+    if (selectedFinancialYear) {
+      const clamped = clampMonthToFinancialYear(year, month, selectedFinancialYear);
+      if (clamped && (clamped.year !== year || clamped.month !== month)) {
+        next.set("year", String(clamped.year));
+        next.set("month", String(clamped.month));
+        setSearchParams(next, { replace: true });
+      }
     }
   }, [filters.financial_year, month, searchParams, setSearchParams, today, year, yearsQuery.data]);
 
@@ -262,7 +290,7 @@ export default function CalendarPage() {
           financial_year: filters.financial_year || undefined,
           process_type: filters.process_type || undefined,
           process_owner: filters.process_owner || undefined,
-          process_category: filters.process_category || undefined,
+          process_category: isPublicView ? "external" : (filters.process_category || undefined),
           summary_item: filters.summary_item ? filters.summary_item === "true" : undefined,
           is_unallocated: true,
           unallocated_month: month,
@@ -311,9 +339,14 @@ export default function CalendarPage() {
     () => findFinancialYearForDisplayedMonth(yearsQuery.data?.items, year, month),
     [month, year, yearsQuery.data?.items],
   );
+  const selectedFinancialYear = useMemo(
+    () => yearsQuery.data?.items.find((item) => String(item.id) === filters.financial_year),
+    [filters.financial_year, yearsQuery.data?.items],
+  );
+  const navigationFinancialYear = selectedFinancialYear ?? displayedFinancialYear;
   const displayedFinancialYearBounds = useMemo(
-    () => getFinancialYearBoundaryTokens(displayedFinancialYear),
-    [displayedFinancialYear],
+    () => getFinancialYearBoundaryTokens(navigationFinancialYear),
+    [navigationFinancialYear],
   );
   const financialYearNote = displayedFinancialYear
     ? ``
@@ -369,18 +402,16 @@ export default function CalendarPage() {
 
   function navigateMonth(delta: number) {
     const nextMonth = shiftMonth(year, month, delta);
-    const nextToken = getMonthToken(nextMonth.year, nextMonth.month);
-    if (displayedFinancialYearBounds) {
-      if (delta < 0 && nextToken < displayedFinancialYearBounds.start) {
-        return;
-      }
-      if (delta > 0 && nextToken > displayedFinancialYearBounds.end) {
-        return;
-      }
+    const clamped = clampMonthToFinancialYear(nextMonth.year, nextMonth.month, navigationFinancialYear);
+    if (!clamped) {
+      return;
+    }
+    if (clamped.year !== nextMonth.year || clamped.month !== nextMonth.month) {
+      return;
     }
     const next = new URLSearchParams(searchParams);
-    next.set("year", String(nextMonth.year));
-    next.set("month", String(nextMonth.month));
+    next.set("year", String(clamped.year));
+    next.set("month", String(clamped.month));
     setSearchParams(next);
   }
 

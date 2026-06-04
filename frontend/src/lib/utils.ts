@@ -42,6 +42,10 @@ export function hasRole(role: Role | undefined, allowedRoles: Role[]) {
   return !!role && allowedRoles.includes(role);
 }
 
+export function isTreasuryEmail(email?: string | null) {
+  return typeof email === "string" && email.trim().toLowerCase().endsWith("@treasury.gov.za");
+}
+
 export function getErrorMessage(error: unknown, fallback = "Something went wrong. Please try again.") {
   if (error instanceof AxiosError) {
     const payload = error.response?.data as

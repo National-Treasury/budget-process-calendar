@@ -4,6 +4,13 @@ import type { InAppNotificationItem } from "../../types";
 import Badge from "../ui/Badge";
 import Button from "../ui/Button";
 
+type ChangeItem = {
+  field_name?: string;
+  field_label?: string;
+  old_value?: string;
+  new_value?: string;
+};
+
 export default function NotificationItem({
   item,
   isMarkingRead,
@@ -17,6 +24,10 @@ export default function NotificationItem({
   onMarkRead: (id: number) => Promise<void>;
   onDelete: (id: number) => Promise<void>;
 }) {
+  const changeItems = Array.isArray((item.metadata as any)?.change_items)
+    ? ((item.metadata as any).change_items as ChangeItem[])
+    : [];
+
   return (
     <div className={`rounded-2xl border px-4 py-4 ${item.is_read ? "border-slate-200 bg-white" : "border-treasury-200 bg-treasury-50/60"}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -30,6 +41,30 @@ export default function NotificationItem({
         </div>
       </div>
       <p className="mt-3 text-sm leading-6 text-slate-700">{item.message}</p>
+      {changeItems.length > 0 ? (
+        <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-800">
+          <div className="mb-3 text-sm font-semibold text-slate-900">Changed fields</div>
+          <div className="space-y-3">
+            {changeItems.map((change, index) => (
+              <div key={index} className="space-y-1 rounded-xl bg-white p-3 shadow-sm">
+                <p className="text-sm font-medium text-slate-900">
+                  {change.field_label ?? change.field_name ?? "Field"}
+                </p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="rounded-lg bg-slate-100 p-2 text-xs text-slate-600">
+                    <p className="font-semibold text-slate-800">Before</p>
+                    <p>{change.old_value ?? "n/a"}</p>
+                  </div>
+                  <div className="rounded-lg bg-slate-100 p-2 text-xs text-slate-600">
+                    <p className="font-semibold text-slate-800">After</p>
+                    <p>{change.new_value ?? "n/a"}</p>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
       {!item.is_read ? (
         <div className="mt-4 flex flex-wrap gap-2">
           <Button

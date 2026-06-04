@@ -7,11 +7,18 @@ from django.utils import timezone
 class UserManager(BaseUserManager):
     use_in_migrations = True
 
+    @staticmethod
+    def normalize_email_address(email: str) -> str:
+        return BaseUserManager.normalize_email(str(email).strip()).lower()
+
+    def get_by_natural_key(self, username):
+        return self.get(**{f"{self.model.USERNAME_FIELD}__iexact": username})
+
     def _create_user(self, email, password, **extra_fields):
         if not email:
             raise ValueError("The email field must be set.")
 
-        email = self.normalize_email(email)
+        email = self.normalize_email_address(email)
         user = self.model(email=email, **extra_fields)
         user.set_password(password)
         user.save(using=self._db)

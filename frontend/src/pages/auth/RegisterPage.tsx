@@ -43,9 +43,9 @@ export default function RegisterPage() {
       <div className="w-full max-w-[420px]">
         <section className="panel overflow-hidden">
           <div className="border-b border-treasury-100 bg-[#f7f4ea] px-7 py-5">
-            <div className="rounded-xl border border-[#c9971a]/35 bg-[#f7f4ea] p-3 shadow-inner">
-              <img src="/treasury-logo-compact.png" alt="National Treasury" className="h-24 w-full object-contain" />
-            </div>
+            <Link to="/" className="block rounded-xl border bg-[#ffffff] p-3 shadow-inner">
+              <img src="/treasury-logo-compact.jpg" alt="National Treasury" className="h-24 w-full object-contain" />
+            </Link>
           </div>
           <div className="p-7 sm:p-8">
           <p className="text-sm font-semibold text-treasury-gold">Create account</p>

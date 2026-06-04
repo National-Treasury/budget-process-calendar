@@ -8,6 +8,7 @@ from django.contrib.auth import get_user_model
 from django.core.mail import EmailMultiAlternatives
 from django.utils import timezone
 
+from apps.calendar_master.models import FinancialYear, ProcessOwner, ProcessType
 from apps.events.models import CalendarEvent
 from apps.notifications.models import NotificationItem, NotificationPreferences
 from apps.notifications.services.email_templates import EmailTemplateServiceInstance
@@ -28,7 +29,44 @@ class NotificationService:
     }
 
     @classmethod
-    def _build_change_items(cls, changes: list) -> list[dict[str, str]]:
+    def _resolve_related_value(cls, event: CalendarEvent, field_name: str, value: str) -> str:
+        if not value:
+            return "n/a"
+        normalized = str(value).strip()
+        if not normalized:
+            return "n/a"
+
+        if field_name == "process_type":
+            try:
+                process_type_id = int(normalized)
+            except ValueError:
+                return normalized
+            if event.process_type_id == process_type_id and getattr(event, "process_type", None):
+                return str(event.process_type)
+            return str(ProcessType.objects.filter(id=process_type_id).first() or normalized)
+
+        if field_name == "process_owner":
+            try:
+                process_owner_id = int(normalized)
+            except ValueError:
+                return normalized
+            if event.process_owner_id == process_owner_id and getattr(event, "process_owner", None):
+                return str(event.process_owner)
+            return str(ProcessOwner.objects.filter(id=process_owner_id).first() or normalized)
+
+        if field_name == "financial_year":
+            try:
+                financial_year_id = int(normalized)
+            except ValueError:
+                return normalized
+            if event.financial_year_id == financial_year_id and getattr(event, "financial_year", None):
+                return str(event.financial_year)
+            return str(FinancialYear.objects.filter(id=financial_year_id).first() or normalized)
+
+        return normalized
+
+    @classmethod
+    def _build_change_items(cls, event: CalendarEvent, changes: list) -> list[dict[str, str]]:
         items: list[dict[str, str]] = []
         for change in changes:
             field_name = str(getattr(change, "field_name", ""))
@@ -38,8 +76,8 @@ class NotificationService:
                 {
                     "field_name": field_name,
                     "field_label": cls.FIELD_LABELS.get(field_name, field_name.replace("_", " ")),
-                    "old_value": str(getattr(change, "old_value", "") or "n/a"),
-                    "new_value": str(getattr(change, "new_value", "") or "n/a"),
+                    "old_value": cls._resolve_related_value(event, field_name, getattr(change, "old_value", "")),
+                    "new_value": cls._resolve_related_value(event, field_name, getattr(change, "new_value", "")),
                 }
             )
         return items
@@ -273,7 +311,7 @@ class NotificationService:
         changed_field_names = [change.field_name for change in changes if change.field_name in cls.FIELD_LABELS]
         if not changed_field_names:
             return {"created": 0, "grouped": 0, "skipped": 0}
-        change_items = cls._build_change_items(changes)
+        change_items = cls._build_change_items(event, changes)
 
         labels = [cls.FIELD_LABELS[field] for field in changed_field_names]
         title = f"{event.title} updated"

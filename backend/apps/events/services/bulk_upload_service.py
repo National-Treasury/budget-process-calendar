@@ -10,6 +10,26 @@ from apps.accounts.models import User
 from apps.calendar_master.models import FinancialYear, ProcessOwner, ProcessType
 from apps.events.models import CalendarEvent
 
+PROCESS_TYPE_COLOR_OPTIONS = [
+    "#8c1603",
+    "#166534",
+    "#1d4ed8",
+    "#b45309",
+    "#7c3aed",
+    "#0f766e",
+    "#be123c",
+    "#4338ca",
+    "#4d7c0f",
+    "#0e7490",
+    "#c2410c",
+    "#a21caf",
+    "#047857",
+    "#db2777",
+    "#0284c7",
+    "#334155",
+]
+DEFAULT_PROCESS_TYPE_COLOR = "#8c1603"
+
 
 def _normalize_spaces(value: str) -> str:
     return " ".join(value.split())
@@ -72,7 +92,7 @@ def _parse_process_category(value: object) -> str:
 
 
 def _parse_summary_item(value: object) -> bool:
-    return _text(value).lower() in {"s", "summary", "yes", "y", "true", "1"}
+    return _header_key(value) == "s"
 
 
 def _build_column_map(sheet, *, allocated: bool) -> tuple[dict[str, int], int, bool]:
@@ -109,7 +129,7 @@ def _build_column_map(sheet, *, allocated: bool) -> tuple[dict[str, int], int, b
             column_map["reminder"] = index
         elif key == "internalorexternal":
             column_map["process_category"] = index
-        elif key == "summary":
+        elif key in {"summ", "summary", "summaryitem", "keyprocess", "keyprocesses"}:
             column_map["summary_item"] = index
         elif key == "cd":
             column_map["cd"] = index
@@ -124,6 +144,8 @@ def _build_column_map(sheet, *, allocated: bool) -> tuple[dict[str, int], int, b
             column_map["cd"] = index
         elif key == "division":
             column_map["division"] = index
+        elif key in {"summ", "summary", "summaryitem", "keyprocess", "keyprocesses"}:
+            column_map["summary_item"] = index
 
     return column_map, data_start_row, has_owner_subheaders or has_owner_name_header
 
@@ -275,6 +297,14 @@ def _iter_financial_year_names(allocated_rows: Iterable[UploadRow], unallocated_
     return names
 
 
+def _next_process_type_color(used_colors: Iterable[str]) -> str:
+    normalized_used_colors = {color.lower() for color in used_colors if color}
+    for color in PROCESS_TYPE_COLOR_OPTIONS:
+        if color.lower() not in normalized_used_colors:
+            return color
+    return DEFAULT_PROCESS_TYPE_COLOR
+
+
 def _unique_rows_by_owner(rows: Iterable[UploadRow]) -> dict[str, UploadRow]:
     owner_rows: dict[str, UploadRow] = {}
     for row in rows:
@@ -296,6 +326,11 @@ def import_budget_workbook(*, file_obj, actor: User, unallocated_financial_year:
 
     for fy_name in sorted(_iter_financial_year_names(allocated_rows, unallocated_financial_year)):
         _ensure_financial_year(fy_name)
+
+    # Treat each workbook upload as a full refresh of process event data and related lookup records.
+    CalendarEvent.objects.all().delete()
+    ProcessOwner.objects.all().delete()
+    ProcessType.objects.all().delete()
 
     created_events = 0
     updated_events = 0
@@ -354,10 +389,15 @@ def import_budget_workbook(*, file_obj, actor: User, unallocated_financial_year:
 
     def upsert_process_types(rows: Iterable[UploadRow]) -> None:
         nonlocal process_types_created, process_types_updated
+        used_colors: list[str] = list(ProcessType.objects.values_list("color", flat=True))
         for process_type_name in sorted({row.process_type for row in rows}):
-            process_type, created = ProcessType.objects.get_or_create(name=process_type_name)
+            process_type, created = ProcessType.objects.get_or_create(
+                name=process_type_name,
+                defaults={"color": _next_process_type_color(used_colors)},
+            )
             if created:
                 process_types_created += 1
+                used_colors.append(process_type.color)
             elif not process_type.is_active:
                 process_type.is_active = True
                 process_type.save(update_fields=["is_active", "updated_at"])

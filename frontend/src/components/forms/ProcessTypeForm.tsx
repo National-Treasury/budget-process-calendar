@@ -4,7 +4,6 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import type { ProcessTypePayload } from "../../features/process-types/api";
 import Button from "../ui/Button";
-import Checkbox from "../ui/Checkbox";
 import Input from "../ui/Input";
 import Textarea from "../ui/Textarea";
 import { cn } from "../../lib/utils";
@@ -87,8 +86,6 @@ export default function ProcessTypeForm({
         </div>
         {errors.color?.message && <p className="text-xs text-rose-600">{errors.color.message}</p>}
       </div>
-
-      <Checkbox label="Available for event assignment" {...register("is_active")} />
       {submitError ? (
         <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{submitError}</div>
       ) : null}

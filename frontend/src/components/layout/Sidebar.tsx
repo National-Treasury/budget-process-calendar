@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { NavLink } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 import { listContactUsers, type ContactUser } from "../../features/users/api";
 import { getStoredUser } from "../../lib/auth";
 import { cn, hasRole } from "../../lib/utils";
@@ -100,9 +100,9 @@ export default function Sidebar({ mobileOpen, onClose }: { mobileOpen?: boolean;
     <>
       <aside className="hidden w-72 shrink-0 border-r border-[#254a25] bg-[#07170c] px-5 py-6 text-white lg:flex lg:flex-col">
         <div className="mb-8 border-b border-white/10 pb-6">
-          <div className="rounded-xl border border-[#c9971a]/35 bg-[#f7f4ea] p-3 shadow-inner">
-            <img src="/treasury-logo-compact.png" alt="National Treasury" className="h-20 w-full object-contain" />
-          </div>
+          <Link to="/" className="block rounded-xl border bg-[#ffffff] p-3 shadow-inner">
+            <img src="/treasury-logo-compact.jpg" alt="National Treasury" className="h-20 w-full object-contain" />
+          </Link>
 
           <h1 className="mt-4 text-xl font-semibold leading-tight text-white">Budget Process Calendar</h1>
         </div>
@@ -119,9 +119,9 @@ export default function Sidebar({ mobileOpen, onClose }: { mobileOpen?: boolean;
           >
             <div className="mb-8 flex items-start justify-between gap-4">
               <div>
-                <div className="rounded-xl border border-[#c9971a]/35 bg-[#f7f4ea] p-3 shadow-inner">
-                  <img src="/treasury-logo-compact.png" alt="National Treasury" className="h-20 w-56 object-contain" />
-                </div>
+                <Link to="/" onClick={onClose} className="block rounded-xl border  bg-[#ffffff] p-3 shadow-inner">
+                  <img src="/treasury-logo-compact.jpg" alt="National Treasury" className="h-20 w-56 object-contain" />
+                </Link>
                 {/* <p className="mt-4 text-sm font-semibold text-treasury-gold">National Treasury</p> */}
                 <h1 className="mt-1 text-xl font-semibold leading-tight text-white">Budget Process Calendar</h1>
               </div>

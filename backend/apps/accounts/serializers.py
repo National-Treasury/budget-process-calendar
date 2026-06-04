@@ -45,7 +45,7 @@ class UserCreateSerializer(serializers.ModelSerializer):
         extra_kwargs = {"assigned_process_types": {"required": False}}
 
     def validate_email(self, value):
-        email = User.objects.normalize_email(value.strip())
+        email = User.objects.normalize_email_address(value)
         if User.objects.filter(email__iexact=email, is_active=True).exists():
             raise serializers.ValidationError("A user with this email already exists.")
         return email
@@ -81,12 +81,16 @@ class UserUpdateSerializer(serializers.ModelSerializer):
         fields = ["email", "first_name", "last_name", "role", "assigned_process_types", "show_external_contact"]
         extra_kwargs = {"assigned_process_types": {"required": False}}
 
+    def validate_email(self, value):
+        return User.objects.normalize_email_address(value)
+
 
 class LoginSerializer(TokenObtainPairSerializer):
     username_field = User.EMAIL_FIELD
 
     def validate(self, attrs):
-        email = User.objects.normalize_email(str(attrs.get("email", "")).strip())
+        email = User.objects.normalize_email_address(attrs.get("email", ""))
+        attrs["email"] = email
         existing_user = User.objects.filter(email__iexact=email).first()
         if existing_user and not existing_user.is_email_verified:
             raise serializers.ValidationError(
@@ -122,7 +126,7 @@ class RegisterSerializer(serializers.Serializer):
     receive_notifications = serializers.BooleanField(required=False, default=True)
 
     def validate_email(self, value):
-        email = User.objects.normalize_email(value.strip())
+        email = User.objects.normalize_email_address(value)
         if User.objects.filter(email__iexact=email, is_active=True).exists():
             raise serializers.ValidationError("A user with this email already exists.")
         return email
@@ -136,6 +140,9 @@ class VerifyEmailCodeSerializer(serializers.Serializer):
     email = serializers.EmailField()
     code = serializers.CharField(min_length=6, max_length=6)
 
+    def validate_email(self, value):
+        return User.objects.normalize_email_address(value)
+
     def validate_code(self, value):
         normalized = value.strip()
         if not normalized.isdigit():
@@ -145,3 +152,6 @@ class VerifyEmailCodeSerializer(serializers.Serializer):
 
 class ResendVerificationCodeSerializer(serializers.Serializer):
     email = serializers.EmailField()
+
+    def validate_email(self, value):
+        return User.objects.normalize_email_address(value)

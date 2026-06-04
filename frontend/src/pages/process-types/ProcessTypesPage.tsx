@@ -25,9 +25,7 @@ type ProcessTypeOrdering =
   | "color"
   | "-color"
   | "description"
-  | "-description"
-  | "is_active"
-  | "-is_active";
+  | "-description";
 
 export default function ProcessTypesPage() {
   const queryClient = useQueryClient();
@@ -87,10 +85,6 @@ export default function ProcessTypesPage() {
         },
       },
       { header: <SortableHeader label="Description" field="description" ordering={ordering} onChange={setOrdering} />, render: (row: ProcessType) => row.description || "-" },
-      {
-        header: <SortableHeader label="Status" field="is_active" ordering={ordering} onChange={setOrdering} />,
-        render: (row: ProcessType) => <Badge tone={row.is_active ? "success" : "neutral"}>{row.is_active ? "Active" : "Inactive"}</Badge>,
-      },
       {
         header: "Actions",
         render: (row: ProcessType) =>

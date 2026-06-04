@@ -5,7 +5,7 @@ import type { CalendarEventSummary } from "../../features/calendar/types";
 import { listFinancialYears } from "../../features/financial-years/api";
 import { getProcessTypeStyles } from "../calendar/processTypeColors";
 import { getStoredUser } from "../../lib/auth";
-import { formatDate } from "../../lib/utils";
+import { formatDate, isTreasuryEmail } from "../../lib/utils";
 import Badge from "../ui/Badge";
 import ErrorState from "../ui/ErrorState";
 import LoadingState from "../ui/LoadingState";
@@ -45,7 +45,9 @@ function isCurrentMonthSummaryEvent(event: CalendarEventSummary, feedDate: strin
 
 export default function ViewerDashboard() {
   const navigate = useNavigate();
-  const isAnonymous = !getStoredUser();
+  const user = getStoredUser();
+  const isAnonymous = !user;
+  const isTreasuryViewer = Boolean(user && user.role === "VIEWER" && isTreasuryEmail(user.email));
   const now = new Date();
   const today = getLocalIsoDate(now);
   const endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
@@ -57,8 +59,8 @@ export default function ViewerDashboard() {
     queryKey: ["dashboard", "upcoming-events", today, upcomingEndDate],
     queryFn: async () => {
       const monthlyData = await getMonthlyCalendar(
-        { year: currentYear, month: currentMonth, process_category: "external" },
-        { publicRequest: true },
+        { year: currentYear, month: currentMonth, process_category: isTreasuryViewer ? undefined : "external" },
+        { publicRequest: isAnonymous && !isTreasuryViewer },
       );
       const byEventId = new Map<number, ViewerUpcomingEvent>();
       const allDays = monthlyData.days;
@@ -219,7 +221,7 @@ export default function ViewerDashboard() {
                   </svg>
                 </div>
                 <div>
-                   <h5 className="font-bold text-slate-900 italic">Annual Report</h5>
+                   <h5 className="font-bold text-slate-900 italic">Annual View</h5>
                    <p className="text-xs text-slate-500 font-medium mt-0.5">Full financial year overview</p>
                 </div>
              </button>
