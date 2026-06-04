@@ -283,7 +283,7 @@ export default function CalendarPage() {
   const monthlyQuery = useMonthlyCalendar({ year, month, ...calendarQueryFilters }, { publicRequest: isAnonymous });
   const annualQuery = useAnnualCalendar(calendarQueryFilters, { publicRequest: isAnonymous });
   const unallocatedQuery = useQuery({
-    queryKey: ["calendar", "unallocated", calendarQueryFilters, month],
+    queryKey: ["calendar", "unallocated", calendarQueryFilters, month, viewMode],
     queryFn: () =>
       searchEvents(
         {
@@ -293,7 +293,7 @@ export default function CalendarPage() {
           process_category: isPublicView ? "external" : (filters.process_category || undefined),
           summary_item: filters.summary_item ? filters.summary_item === "true" : undefined,
           is_unallocated: true,
-          unallocated_month: month,
+          unallocated_month: viewMode === "monthly" ? month : undefined,
           ordering: "title",
           page_size: 100,
         },
@@ -332,8 +332,11 @@ export default function CalendarPage() {
         { label: "Internal", value: "internal" },
       ];
   const visibleUnallocatedItems = useMemo(
-    () => (unallocatedQuery.data?.items ?? []).filter((item) => unallocatedWindowMatchesMonth(item.unallocated_window, month)),
-    [month, unallocatedQuery.data?.items],
+    () =>
+      viewMode === "monthly"
+        ? (unallocatedQuery.data?.items ?? []).filter((item) => unallocatedWindowMatchesMonth(item.unallocated_window, month))
+        : (unallocatedQuery.data?.items ?? []),
+    [month, unallocatedQuery.data?.items, viewMode],
   );
   const displayedFinancialYear = useMemo(
     () => findFinancialYearForDisplayedMonth(yearsQuery.data?.items, year, month),
@@ -604,6 +607,11 @@ export default function CalendarPage() {
             isError={unallocatedQuery.isError}
             onRetry={() => unallocatedQuery.refetch()}
             showProcessOwner={!isAnonymous}
+            title={
+              viewMode === "monthly"
+                ? "Budget processes without specific dates occurring during the month"
+                : "Budget processes without specific dates for the financial year"
+            }
             onSelectEvent={(event) => setSelectedEvent(event as CalendarEventSummary)}
           />
         </div>
@@ -625,6 +633,7 @@ function UnallocatedDatesList({
   isError,
   onRetry,
   showProcessOwner,
+  title,
   onSelectEvent,
 }: {
   items: CalendarEvent[];
@@ -632,6 +641,7 @@ function UnallocatedDatesList({
   isError: boolean;
   onRetry: () => void;
   showProcessOwner: boolean;
+  title: string;
   onSelectEvent: (event: CalendarEvent) => void;
 }) {
   if (isError) {
@@ -642,7 +652,7 @@ function UnallocatedDatesList({
     <PageCard>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-semibold text-slate-950">Budget processes without specific dates occurring during the month</h2>
+          <h2 className="text-xl font-semibold text-slate-950">{title}</h2>
         </div>
         {isLoading ? <span className="text-sm text-slate-500">Loading...</span> : null}
       </div>
