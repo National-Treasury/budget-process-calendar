@@ -151,6 +151,16 @@ function unallocatedWindowMatchesMonth(windowValue: string | null | undefined, m
   return windowValue.toLowerCase().includes(MONTH_NAMES[month - 1]);
 }
 
+function getUnallocatedWindowMonthIndex(windowValue: string | null | undefined) {
+  if (!windowValue?.trim()) {
+    return Number.MAX_SAFE_INTEGER;
+  }
+
+  const normalized = windowValue.toLowerCase();
+  const monthIndex = MONTH_NAMES.findIndex((monthName) => normalized.includes(monthName));
+  return monthIndex === -1 ? Number.MAX_SAFE_INTEGER : monthIndex;
+}
+
 function applyCalendarFiltersToMonthlyData(data: CalendarMonthlyResponse, filters: CalendarFilterValues): CalendarMonthlyResponse {
   const hasEventFilters = Boolean(filters.process_type || filters.process_owner || filters.process_category || filters.summary_item);
   if (!hasEventFilters) {
@@ -233,8 +243,8 @@ export default function CalendarPage() {
   const filters: CalendarFilterValues = {
     financial_year: searchParams.get("financial_year") ?? "",
     process_type: searchParams.get("process_type") ?? "",
-    process_owner: isAnonymous ? "" : searchParams.get("process_owner") ?? "",
-    process_category: isAnonymous ? "external" : searchParams.get("process_category") ?? "",
+    process_owner: isPublicView ? "" : searchParams.get("process_owner") ?? "",
+    process_category: isPublicView ? "external" : searchParams.get("process_category") ?? "",
     summary_item: searchParams.get("summary_item") ?? "",
   };
 
@@ -243,7 +253,7 @@ export default function CalendarPage() {
   const ownersQuery = useQuery({
     queryKey: ["calendar-filter", "process-owners"],
     queryFn: () => listProcessOwners({ page_size: 100 }),
-    enabled: !isAnonymous,
+    enabled: !isPublicView,
   });
 
   useEffect(() => {
@@ -280,8 +290,8 @@ export default function CalendarPage() {
     process_category: filters.process_category,
     summary_item: filters.summary_item,
   };
-  const monthlyQuery = useMonthlyCalendar({ year, month, ...calendarQueryFilters }, { publicRequest: isAnonymous });
-  const annualQuery = useAnnualCalendar(calendarQueryFilters, { publicRequest: isAnonymous });
+  const monthlyQuery = useMonthlyCalendar({ year, month, ...calendarQueryFilters }, { publicRequest: isPublicView });
+  const annualQuery = useAnnualCalendar(calendarQueryFilters, { publicRequest: isPublicView });
   const unallocatedQuery = useQuery({
     queryKey: ["calendar", "unallocated", calendarQueryFilters, month, viewMode],
     queryFn: () =>
@@ -297,7 +307,7 @@ export default function CalendarPage() {
           ordering: "title",
           page_size: 100,
         },
-        { publicRequest: isAnonymous },
+        { publicRequest: isPublicView },
       ),
     enabled: Boolean(filters.financial_year),
   });
@@ -321,32 +331,36 @@ export default function CalendarPage() {
   const visibleLegendProcessTypes = useMemo(
     () =>
       (typesQuery.data?.items ?? []).filter((item) =>
-        isAnonymous ? !item.name.toLowerCase().includes("internal") : true,
+        isPublicView ? !item.name.toLowerCase().includes("internal") : true,
       ),
-    [isAnonymous, typesQuery.data?.items],
+    [isPublicView, typesQuery.data?.items],
   );
-  const processCategoryOptions = isAnonymous
+  const processCategoryOptions = isPublicView
     ? [{ label: "External", value: "external" }]
     : [
         { label: "External", value: "external" },
         { label: "Internal", value: "internal" },
       ];
-  const visibleUnallocatedItems = useMemo(
-    () =>
-      viewMode === "monthly"
-        ? (unallocatedQuery.data?.items ?? []).filter((item) => unallocatedWindowMatchesMonth(item.unallocated_window, month))
-        : (unallocatedQuery.data?.items ?? []),
-    [month, unallocatedQuery.data?.items, viewMode],
+  const selectedFinancialYear = useMemo(
+    () => yearsQuery.data?.items.find((item) => String(item.id) === filters.financial_year),
+    [filters.financial_year, yearsQuery.data?.items],
   );
   const displayedFinancialYear = useMemo(
     () => findFinancialYearForDisplayedMonth(yearsQuery.data?.items, year, month),
     [month, year, yearsQuery.data?.items],
   );
-  const selectedFinancialYear = useMemo(
-    () => yearsQuery.data?.items.find((item) => String(item.id) === filters.financial_year),
-    [filters.financial_year, yearsQuery.data?.items],
-  );
   const navigationFinancialYear = selectedFinancialYear ?? displayedFinancialYear;
+  const visibleUnallocatedItems = useMemo(
+    () =>
+      viewMode === "monthly"
+        ? (unallocatedQuery.data?.items ?? []).filter((item) => unallocatedWindowMatchesMonth(item.unallocated_window, month))
+        : [...(unallocatedQuery.data?.items ?? [])].sort(
+            (left, right) =>
+              getUnallocatedWindowMonthIndex(left.unallocated_window) - getUnallocatedWindowMonthIndex(right.unallocated_window) ||
+              left.title.localeCompare(right.title),
+          ),
+    [month, unallocatedQuery.data?.items, viewMode],
+  );
   const displayedFinancialYearBounds = useMemo(
     () => getFinancialYearBoundaryTokens(navigationFinancialYear),
     [navigationFinancialYear],
@@ -390,7 +404,7 @@ export default function CalendarPage() {
   function resetFilters() {
     const next = new URLSearchParams(searchParams);
     ["process_type", "process_owner", "process_category", "summary_item", "status"].forEach((key) => next.delete(key));
-    if (isAnonymous) {
+    if (isPublicView) {
       next.set("process_category", "external");
     }
     const currentFinancialYear = findFinancialYearForDate(yearsQuery.data?.items, today);
@@ -486,7 +500,7 @@ export default function CalendarPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-            {!isAnonymous ? (
+            {!isPublicView ? (
               <ExportButtonGroup
                 filters={{
                   financial_year: filters.financial_year || undefined,
@@ -527,12 +541,12 @@ export default function CalendarPage() {
             financialYears={yearOptions}
             processTypes={typeOptions}
             processOwners={ownerOptions}
-            showFinancialYear={!isAnonymous}
-            showProcessOwner={!isAnonymous}
-            showProcessCategory={!isAnonymous}
+            showFinancialYear={!isPublicView}
+            showProcessOwner={!isPublicView}
+            showProcessCategory={!isPublicView}
             financialYearNote={financialYearNote}
             processCategoryOptions={processCategoryOptions}
-            processCategoryDisabled={isAnonymous}
+            processCategoryDisabled={isPublicView}
             onChange={updateParam}
             onReset={resetFilters}
           />
@@ -566,7 +580,7 @@ export default function CalendarPage() {
                     <CalendarListView 
                       days={filteredMonthlyData.days}
                       onSelectEvent={setSelectedEvent}
-                      showProcessOwner={!isAnonymous}
+                      showProcessOwner={!isPublicView}
                     />
                   )
                 )}
@@ -594,7 +608,7 @@ export default function CalendarPage() {
                     <CalendarListView
                       days={filteredAnnualData.months.flatMap((annualMonth) => annualMonth.days)}
                       onSelectEvent={setSelectedEvent}
-                      showProcessOwner={!isAnonymous}
+                      showProcessOwner={!isPublicView}
                     />
                   )
                 )}
@@ -606,12 +620,13 @@ export default function CalendarPage() {
             isLoading={unallocatedQuery.isLoading}
             isError={unallocatedQuery.isError}
             onRetry={() => unallocatedQuery.refetch()}
-            showProcessOwner={!isAnonymous}
+            showProcessOwner={!isPublicView}
             title={
               viewMode === "monthly"
                 ? "Budget processes without specific dates occurring during the month"
                 : "Budget processes without specific dates for the financial year"
             }
+            financialYearName={selectedFinancialYear?.name ?? displayedFinancialYear?.name}
             onSelectEvent={(event) => setSelectedEvent(event as CalendarEventSummary)}
           />
         </div>
@@ -634,6 +649,7 @@ function UnallocatedDatesList({
   onRetry,
   showProcessOwner,
   title,
+  financialYearName,
   onSelectEvent,
 }: {
   items: CalendarEvent[];
@@ -642,6 +658,7 @@ function UnallocatedDatesList({
   onRetry: () => void;
   showProcessOwner: boolean;
   title: string;
+  financialYearName?: string;
   onSelectEvent: (event: CalendarEvent) => void;
 }) {
   if (isError) {
@@ -653,6 +670,7 @@ function UnallocatedDatesList({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold text-slate-950">{title}</h2>
+          {financialYearName ? <p className="mt-1 text-sm text-slate-500">Financial year: {financialYearName}</p> : null}
         </div>
         {isLoading ? <span className="text-sm text-slate-500">Loading...</span> : null}
       </div>
