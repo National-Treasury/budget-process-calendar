@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useNotificationPreferences, useUpdateNotificationPreferences } from "../../features/notifications/hooks";
+import { listProcessTypes } from "../../features/process-types/api";
 import type { NotificationPreferences } from "../../types";
 import { getErrorMessage } from "../../lib/utils";
 import Button from "../ui/Button";
@@ -15,6 +17,10 @@ function normalizeTimeValue(value: string) {
 
 export default function NotificationPreferencesPanel() {
   const preferencesQuery = useNotificationPreferences();
+  const processTypesQuery = useQuery({
+    queryKey: ["notification-preferences", "process-types"],
+    queryFn: () => listProcessTypes({ page_size: 100 }),
+  });
   const updateMutation = useUpdateNotificationPreferences();
   const [formState, setFormState] = useState<NotificationPreferences | null>(null);
   const [reminderDaysInput, setReminderDaysInput] = useState("0");
@@ -26,20 +32,37 @@ export default function NotificationPreferencesPanel() {
     }
   }, [preferencesQuery.data]);
 
-  if (preferencesQuery.isLoading || !formState) {
+  if (preferencesQuery.isLoading || processTypesQuery.isLoading || !formState) {
     return <LoadingState message="Loading notification preferences..." />;
   }
 
-  if (preferencesQuery.isError) {
+  if (preferencesQuery.isError || processTypesQuery.isError) {
     return (
       <ErrorState
-        message={getErrorMessage(preferencesQuery.error, "Notification preferences could not be loaded.")}
-        onRetry={() => preferencesQuery.refetch()}
+        message={getErrorMessage(preferencesQuery.error ?? processTypesQuery.error, "Notification preferences could not be loaded.")}
+        onRetry={() => {
+          void preferencesQuery.refetch();
+          void processTypesQuery.refetch();
+        }}
       />
     );
   }
 
   const currentForm = formState;
+  const processTypes = processTypesQuery.data?.items.filter((processType) => processType.is_active) ?? [];
+
+  function toggleProcessType(processTypeId: number, checked: boolean) {
+    setFormState((current) => {
+      if (!current) return current;
+      const currentIds = new Set(current.process_types);
+      if (checked) {
+        currentIds.add(processTypeId);
+      } else {
+        currentIds.delete(processTypeId);
+      }
+      return { ...current, process_types: Array.from(currentIds) };
+    });
+  }
 
   async function handleSave() {
     const saved = await updateMutation.mutateAsync({
@@ -100,6 +123,32 @@ export default function NotificationPreferencesPanel() {
             }
           }}
         />
+      </div>
+
+      <div className="space-y-3">
+        <div>
+          <p className="text-sm font-medium text-slate-900">Process Types</p>
+          <p className="mt-1 text-sm text-slate-500">
+            Select which process types should generate email and in-app notifications.
+          </p>
+        </div>
+
+        {processTypes.length ? (
+          <div className="grid gap-3 md:grid-cols-2">
+            {processTypes.map((processType) => (
+              <Checkbox
+                key={processType.id}
+                label={processType.name}
+                checked={currentForm.process_types.includes(processType.id)}
+                onChange={(event) => {
+                  toggleProcessType(processType.id, event.target.checked);
+                }}
+              />
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm text-slate-500">No active process types are available.</p>
+        )}
       </div>
 
       {updateMutation.isError ? (

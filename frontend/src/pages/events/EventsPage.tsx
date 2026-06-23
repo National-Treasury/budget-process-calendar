@@ -299,10 +299,10 @@ export default function EventsPage() {
       pills.push(`Owner: ${ownerLabel}`);
     }
     if (startDateAfterFilter) {
-      pills.push(`From: ${startDateAfterFilter}`);
+      pills.push(`From: ${formatDate(startDateAfterFilter)}`);
     }
     if (startDateBeforeFilter) {
-      pills.push(`To: ${startDateBeforeFilter}`);
+      pills.push(`To: ${formatDate(startDateBeforeFilter)}`);
     }
     return pills;
   }, [
@@ -419,10 +419,6 @@ export default function EventsPage() {
           ) : (
             <span className="text-slate-400">Single event</span>
           ),
-      },
-      {
-        header: sortableHeader("Reminders", "reminder_days"),
-        render: (row: CalendarEvent) => `${row.reminder_days} day(s)`,
       },
       {
         header: "",
@@ -751,6 +747,7 @@ export default function EventsPage() {
                 ? {
                   title: editing.title,
                   description: editing.description,
+                  process_category: editing.process_category,
                   start_date: editing.start_date ?? "",
                   end_date: editing.end_date,
                   is_unallocated: editing.is_unallocated,
@@ -760,12 +757,12 @@ export default function EventsPage() {
                   financial_year: editing.financial_year,
                   process_type: editing.process_type,
                   process_owner: editing.process_owner,
-                  reminder_days: editing.reminder_days,
                   status: editing.status,
                 }
                 : {
                   title: "",
                   description: "",
+                  process_category: "internal",
                   start_date: "",
                   end_date: null,
                   is_unallocated: false,
@@ -775,7 +772,6 @@ export default function EventsPage() {
                   financial_year: Number(financialYearFilter || yearOptions[0]?.value || 0),
                   process_type: 0,
                   process_owner: 0,
-                  reminder_days: 3,
                   status: "active",
                 }
             }

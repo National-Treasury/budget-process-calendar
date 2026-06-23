@@ -19,7 +19,6 @@ export const eventSchema = z
     financial_year: z.coerce.number().int().positive("Choose a financial year."),
     process_type: z.coerce.number().int().positive("Choose a process type."),
     process_owner: z.coerce.number().int().positive("Choose a process owner."),
-    reminder_days: z.coerce.number().min(0, "Reminder days cannot be negative."),
     status: z.enum(["draft", "active", "completed", "cancelled"]),
   })
   .superRefine((values, context) => {

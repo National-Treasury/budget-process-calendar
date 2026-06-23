@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.db import models
 
+from apps.calendar_master.models import ProcessType
 from apps.events.models import CalendarEvent
 
 
@@ -17,6 +18,7 @@ class NotificationPreferences(models.Model):
     reminder_days_default = models.PositiveIntegerField(default=3)
     digest_frequency = models.CharField(max_length=20, choices=DIGEST_FREQUENCY_CHOICES, default="realtime")
     notify_on_due_soon = models.BooleanField(default=True)
+    process_types = models.ManyToManyField(ProcessType, blank=True, related_name="notification_preferences")
     quiet_hours_start = models.TimeField(null=True, blank=True)
     quiet_hours_end = models.TimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

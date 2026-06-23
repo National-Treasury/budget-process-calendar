@@ -76,7 +76,6 @@ export default function EventForm({
       financial_year: 0,
       process_type: 0,
       process_owner: 0,
-      reminder_days: 0,
       status: "active",
     },
   });
@@ -95,7 +94,6 @@ export default function EventForm({
       financial_year: initialValues?.financial_year ?? 0,
       process_type: initialValues?.process_type ?? 0,
       process_owner: initialValues?.process_owner ?? 0,
-      reminder_days: initialValues?.reminder_days ?? 0,
       status: initialValues?.status ?? "active",
     });
   }, [initialValues, reset]);
@@ -185,7 +183,6 @@ export default function EventForm({
         error={errors.process_category?.message}
         {...register("process_category")}
       />
-      <Input label="Reminder days" type="number" min={0} error={errors.reminder_days?.message} {...register("reminder_days")} />
       {submitError ? (
         <div className="md:col-span-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{submitError}</div>
       ) : null}

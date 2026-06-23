@@ -23,6 +23,11 @@ class CalendarEventWriteSerializer(serializers.ModelSerializer):
             "reminder_priority",
             "status",
         ]
+        extra_kwargs = {
+            "reminder_days": {"required": False, "default": 0},
+            "reminder_priority": {"required": False, "default": "standard"},
+            "status": {"required": False, "default": "active"},
+        }
 
     def validate(self, attrs):
         from apps.events.services.workflow_service import WorkflowService
