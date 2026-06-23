@@ -67,7 +67,6 @@ export interface CalendarEventPayload {
   financial_year: number;
   process_type: number;
   process_owner: number;
-  reminder_days: number;
   status: EventStatus;
 }
 

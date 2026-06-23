@@ -46,6 +46,9 @@ class ProcessOwnerSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
+        extra_kwargs = {
+            "is_active": {"required": False, "default": True},
+        }
 
     def get_process_type_names(self, obj):
         return [process_type.name for process_type in obj.process_types.all()]

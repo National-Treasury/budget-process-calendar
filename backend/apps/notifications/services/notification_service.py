@@ -162,8 +162,16 @@ class NotificationService:
 
     @staticmethod
     def get_or_create_preferences(*, user) -> NotificationPreferences:
-        preferences, _ = NotificationPreferences.objects.get_or_create(user=user)
+        preferences, created = NotificationPreferences.objects.get_or_create(user=user)
+        if created:
+            preferences.process_types.set(ProcessType.objects.filter(is_active=True))
         return preferences
+
+    @staticmethod
+    def _event_matches_preference_process_types(*, event: CalendarEvent, preferences: NotificationPreferences) -> bool:
+        if not event.process_type_id:
+            return False
+        return preferences.process_types.filter(id=event.process_type_id).exists()
 
     @staticmethod
     def _is_within_quiet_hours(*, preferences: NotificationPreferences, current_time) -> bool:
@@ -213,6 +221,7 @@ class NotificationService:
                 event
                 for event in user_due_soon_events
                 if cls._event_is_relevant_to_user(event=event, user=user)
+                and cls._event_matches_preference_process_types(event=event, preferences=preferences)
             ]
 
             due_soon_total += len(due_soon_events)
@@ -346,6 +355,9 @@ class NotificationService:
                 skipped_count += 1
                 continue
             preferences = cls.get_or_create_preferences(user=user)
+            if not cls._event_matches_preference_process_types(event=event, preferences=preferences):
+                skipped_count += 1
+                continue
 
             user_email = user.email or ""
 

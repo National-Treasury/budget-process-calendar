@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import AppShell from "../../components/layout/AppShell";
-import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import PageCard from "../../components/ui/PageCard";
 import CrudPage from "../../components/crud/CrudPage";
@@ -26,9 +25,7 @@ type ProcessOwnerOrdering =
   | "cd"
   | "-cd"
   | "division"
-  | "-division"
-  | "is_active"
-  | "-is_active";
+  | "-division";
 
 export default function ProcessOwnersPage() {
   const queryClient = useQueryClient();
@@ -86,10 +83,6 @@ export default function ProcessOwnersPage() {
         render: (row: ProcessOwner) => row.division || "-",
       },
       { header: "Process Types", render: (row: ProcessOwner) => row.process_type_names?.join(", ") || "-" },
-      {
-        header: <SortableHeader label="Status" field="is_active" ordering={ordering} onChange={setOrdering} />,
-        render: (row: ProcessOwner) => <Badge tone={row.is_active ? "success" : "neutral"}>{row.is_active ? "Active" : "Inactive"}</Badge>,
-      },
       {
         header: "Actions",
         render: (row: ProcessOwner) =>

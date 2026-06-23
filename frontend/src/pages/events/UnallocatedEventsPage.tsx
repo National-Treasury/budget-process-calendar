@@ -263,7 +263,6 @@ export default function UnallocatedEventsPage() {
                     financial_year: editing.financial_year,
                     process_type: editing.process_type,
                     process_owner: editing.process_owner,
-                    reminder_days: editing.reminder_days,
                     status: editing.status,
                   }
                 : {
@@ -279,7 +278,6 @@ export default function UnallocatedEventsPage() {
                     financial_year: Number(financialYearFilter || yearOptions[0]?.value || 0),
                     process_type: 0,
                     process_owner: 0,
-                    reminder_days: 3,
                     status: "draft",
                   }
             }

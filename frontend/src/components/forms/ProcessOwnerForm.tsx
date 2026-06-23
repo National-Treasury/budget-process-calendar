@@ -5,7 +5,6 @@ import { z } from "zod";
 import type { ProcessOwnerPayload } from "../../features/process-owners/api";
 import type { SelectOption } from "../../types";
 import Button from "../ui/Button";
-import Checkbox from "../ui/Checkbox";
 import FormField from "../ui/FormField";
 import Input from "../ui/Input";
 import Select from "../ui/Select";
@@ -98,9 +97,6 @@ export default function ProcessOwnerForm({
             </FormField>
           )}
         />
-      </div>
-      <div className="md:col-span-2">
-        <Checkbox label="Available for event ownership" {...register("is_active")} />
       </div>
       {submitError ? (
         <div className="md:col-span-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{submitError}</div>

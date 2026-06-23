@@ -1,5 +1,6 @@
 from rest_framework import serializers
 
+from apps.calendar_master.models import ProcessType
 from apps.notifications.models import NotificationItem, NotificationPreferences, WebhookSubscription
 
 
@@ -60,6 +61,12 @@ class NotificationItemSerializer(serializers.ModelSerializer):
 
 
 class NotificationPreferencesSerializer(serializers.ModelSerializer):
+    process_types = serializers.PrimaryKeyRelatedField(
+        many=True,
+        queryset=ProcessType.objects.filter(is_active=True).order_by("name"),
+        required=False,
+    )
+
     class Meta:
         model = NotificationPreferences
         fields = [
@@ -68,6 +75,7 @@ class NotificationPreferencesSerializer(serializers.ModelSerializer):
             "reminder_days_default",
             "digest_frequency",
             "notify_on_due_soon",
+            "process_types",
             "quiet_hours_start",
             "quiet_hours_end",
             "created_at",

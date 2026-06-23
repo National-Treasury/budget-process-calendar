@@ -11,6 +11,7 @@ export interface AuthUser {
   assigned_process_type_names: string[];
   must_change_password: boolean;
   show_external_contact: boolean;
+  show_technical_contact: boolean;
   is_email_verified: boolean;
   created_at: string;
 }
@@ -133,6 +134,7 @@ export interface NotificationPreferences {
   reminder_days_default: number;
   digest_frequency: "realtime" | "daily" | "weekly";
   notify_on_due_soon: boolean;
+  process_types: number[];
   quiet_hours_start: string | null;
   quiet_hours_end: string | null;
   created_at: string;

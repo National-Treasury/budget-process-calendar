@@ -159,14 +159,13 @@ export default function ViewerDashboard() {
             <div className="grid gap-4">
               {(upcomingQuery.data ?? []).map((event) => {
                 const { style } = getProcessTypeStyles(event.process_type_color);
-                const eventDate = new Date(event.feed_date);
                 return (
                   <PageCard key={event.id} className="group relative transition-all hover:scale-[1.01] hover:shadow-xl">
                     <div className="absolute left-0 top-0 h-full w-1.5 rounded-l-3xl" style={{ backgroundColor: style.backgroundColor }} />
                     <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                       <div className="flex flex-col gap-1">
                         <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">
-                          {eventDate.toLocaleDateString("en-ZA", { weekday: "long", month: "long", day: "numeric" })}
+                          {formatDate(event.feed_date)}
                         </span>
                         <h4 className="text-xl font-black text-slate-900 leading-tight transition-colors group-hover:text-treasury-700">
                           {event.title}
