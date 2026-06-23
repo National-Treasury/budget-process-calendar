@@ -8,6 +8,7 @@ export interface UserCreatePayload {
   role: Role;
   assigned_process_types?: number[];
   show_external_contact?: boolean;
+  show_technical_contact?: boolean;
 }
 
 export type UserUpdatePayload = Partial<UserCreatePayload>;
@@ -34,6 +35,11 @@ export async function listUsers(params?: ListUsersParams) {
 
 export async function listContactUsers() {
   const response = await publicApi.get<ApiEnvelope<ContactUser[]>>("/api/v1/auth/contact-users");
+  return response.data.data;
+}
+
+export async function listTechnicalContactUsers() {
+  const response = await publicApi.get<ApiEnvelope<ContactUser[]>>("/api/v1/auth/technical-contact-users");
   return response.data.data;
 }
 

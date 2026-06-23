@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, NavLink } from "react-router-dom";
-import { listContactUsers, type ContactUser } from "../../features/users/api";
+import { listContactUsers, listTechnicalContactUsers, type ContactUser } from "../../features/users/api";
 import { getStoredUser } from "../../lib/auth";
 import { cn, hasRole } from "../../lib/utils";
 import type { Role } from "../../types";
@@ -62,27 +62,59 @@ function getContactName(contact: ContactUser) {
   return `${contact.first_name} ${contact.last_name}`.trim() || "Contact user";
 }
 
-function ContactDetails({ contacts, isLoading }: { contacts?: ContactUser[]; isLoading?: boolean }) {
+function ContactList({
+  title,
+  contacts,
+}: {
+  title: string;
+  contacts: ContactUser[];
+}) {
+  if (contacts.length === 0) {
+    return null;
+  }
+
+  return (
+    <div>
+      <p className="font-semibold text-white">{title}</p>
+      <ul className="mt-3 space-y-3">
+        {contacts.map((contact) => (
+          <li key={contact.id} className="border-t border-white/10 pt-3 first:border-t-0 first:pt-0">
+            <p className="font-semibold text-white">{getContactName(contact)}</p>
+            <a className="break-words text-treasury-50/85 underline-offset-4 hover:text-white hover:underline" href={`mailto:${contact.email}`}>
+              {contact.email}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function ContactDetails({
+  contacts,
+  technicalContacts,
+  isLoading,
+}: {
+  contacts?: ContactUser[];
+  technicalContacts?: ContactUser[];
+  isLoading?: boolean;
+}) {
   const visibleContacts = contacts ?? [];
+  const visibleTechnicalContacts = technicalContacts ?? [];
+  const hasAnyContacts = visibleContacts.length > 0 || visibleTechnicalContacts.length > 0;
 
   return (
     <div className="mt-6 rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-xs leading-relaxed text-treasury-50/80">
       <p className="font-semibold text-white">Contact details</p>
       {isLoading ? <p className="mt-2">Loading contact users...</p> : null}
-      {!isLoading && visibleContacts.length === 0 ? (
-        <p className="mt-2">No public contact users are configured.</p>
+      {!isLoading && !hasAnyContacts ? (
+        <p className="mt-2">No contact users are configured.</p>
       ) : null}
-      {!isLoading && visibleContacts.length > 0 ? (
-        <ul className="mt-3 space-y-3">
-          {visibleContacts.map((contact) => (
-            <li key={contact.id} className="border-t border-white/10 pt-3 first:border-t-0 first:pt-0">
-              <p className="font-semibold text-white">{getContactName(contact)}</p>
-              <a className="break-words text-treasury-50/85 underline-offset-4 hover:text-white hover:underline" href={`mailto:${contact.email}`}>
-                {contact.email}
-              </a>
-            </li>
-          ))}
-        </ul>
+      {!isLoading && hasAnyContacts ? (
+        <div className="mt-3 space-y-4">
+          <ContactList title="Public queries" contacts={visibleContacts} />
+          <ContactList title="Technical queries" contacts={visibleTechnicalContacts} />
+        </div>
       ) : null}
     </div>
   );
@@ -93,6 +125,11 @@ export default function Sidebar({ mobileOpen, onClose }: { mobileOpen?: boolean;
   const contactUsersQuery = useQuery({
     queryKey: ["contact-users"],
     queryFn: listContactUsers,
+    staleTime: 5 * 60 * 1000,
+  });
+  const technicalContactUsersQuery = useQuery({
+    queryKey: ["technical-contact-users"],
+    queryFn: listTechnicalContactUsers,
     staleTime: 5 * 60 * 1000,
   });
 
@@ -108,7 +145,11 @@ export default function Sidebar({ mobileOpen, onClose }: { mobileOpen?: boolean;
         </div>
 
         <SidebarNav role={user?.role} />
-        <ContactDetails contacts={contactUsersQuery.data} isLoading={contactUsersQuery.isLoading} />
+        <ContactDetails
+          contacts={contactUsersQuery.data}
+          technicalContacts={technicalContactUsersQuery.data}
+          isLoading={contactUsersQuery.isLoading || technicalContactUsersQuery.isLoading}
+        />
       </aside>
 
       {mobileOpen ? (
@@ -134,7 +175,11 @@ export default function Sidebar({ mobileOpen, onClose }: { mobileOpen?: boolean;
               </button>
             </div>
             <SidebarNav onNavigate={onClose} role={user?.role} />
-            <ContactDetails contacts={contactUsersQuery.data} isLoading={contactUsersQuery.isLoading} />
+            <ContactDetails
+              contacts={contactUsersQuery.data}
+              technicalContacts={technicalContactUsersQuery.data}
+              isLoading={contactUsersQuery.isLoading || technicalContactUsersQuery.isLoading}
+            />
           </aside>
         </div>
       ) : null}

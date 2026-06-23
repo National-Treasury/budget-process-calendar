@@ -65,6 +65,7 @@ class RegisterView(APIView):
                 existing_user.last_name = validated.get("last_name", "")
                 existing_user.role = "VIEWER"
                 existing_user.show_external_contact = False
+                existing_user.show_technical_contact = False
                 existing_user.is_active = False
                 existing_user.is_email_verified = False
                 existing_user.email_verification_code = verification_code
@@ -79,6 +80,7 @@ class RegisterView(APIView):
                         "last_name",
                         "role",
                         "show_external_contact",
+                        "show_technical_contact",
                         "is_active",
                         "is_email_verified",
                         "email_verification_code",
@@ -100,6 +102,7 @@ class RegisterView(APIView):
                     last_name=validated.get("last_name", ""),
                     role="VIEWER",
                     show_external_contact=False,
+                    show_technical_contact=False,
                     is_active=False,
                     is_email_verified=False,
                     email_verification_code=verification_code,
@@ -216,6 +219,14 @@ class ContactUserListView(APIView):
         return ok(ContactUserSerializer(queryset, many=True).data)
 
 
+class TechnicalContactUserListView(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        queryset = User.objects.filter(is_active=True, show_technical_contact=True).order_by("first_name", "last_name", "email", "id")
+        return ok(ContactUserSerializer(queryset, many=True).data)
+
+
 class UserListView(APIView):
     permission_classes = [IsSuperAdmin]
 
@@ -312,6 +323,7 @@ def _create_or_reactivate_user(validated_data: dict, *, default_password: str) -
         existing_user.last_name = data.get("last_name", "")
         existing_user.role = data.get("role", "VIEWER")
         existing_user.show_external_contact = data.get("show_external_contact", False)
+        existing_user.show_technical_contact = data.get("show_technical_contact", False)
         existing_user.is_active = True
         existing_user.is_email_verified = True
         existing_user.email_verification_code = ""
@@ -326,6 +338,7 @@ def _create_or_reactivate_user(validated_data: dict, *, default_password: str) -
                 "last_name",
                 "role",
                 "show_external_contact",
+                "show_technical_contact",
                 "is_active",
                 "is_email_verified",
                 "email_verification_code",

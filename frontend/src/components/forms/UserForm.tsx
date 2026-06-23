@@ -19,6 +19,7 @@ const schema = z.object({
   role: z.enum(["SUPER_ADMIN", "CALENDAR_ADMIN", "PROCESS_ADMIN", "EDITOR", "VIEWER"]),
   assigned_process_types: z.array(z.coerce.number().int().positive()).default([]),
   show_external_contact: z.boolean().default(false),
+  show_technical_contact: z.boolean().default(false),
 });
 
 interface UserFormProps extends BaseEntityFormProps<UserCreatePayload> {
@@ -53,6 +54,7 @@ export default function UserForm({
       role: "VIEWER",
       assigned_process_types: [],
       show_external_contact: false,
+      show_technical_contact: false,
     },
   });
 
@@ -64,6 +66,7 @@ export default function UserForm({
       role: initialValues?.role ?? "VIEWER",
       assigned_process_types: initialValues?.assigned_process_types ?? [],
       show_external_contact: initialValues?.show_external_contact ?? false,
+      show_technical_contact: initialValues?.show_technical_contact ?? false,
     });
   }, [initialValues, reset]);
 
@@ -94,6 +97,13 @@ export default function UserForm({
           label="Show external contact"
           hint="When enabled, this user appears in the public contact details."
           {...register("show_external_contact")}
+        />
+      </div>
+      <div className="md:col-span-2">
+        <Checkbox
+          label="Technical queries"
+          hint="When enabled, this user appears under the Technical queries contact section."
+          {...register("show_technical_contact")}
         />
       </div>
       <div className="md:col-span-2">
