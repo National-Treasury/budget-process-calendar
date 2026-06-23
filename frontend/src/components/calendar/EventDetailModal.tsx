@@ -43,6 +43,7 @@ export default function EventDetailModal({
   const user = getStoredUser();
   const queryClient = useQueryClient();
   const isAnonymous = !user;
+  const isPublicView = isAnonymous || user?.role === "VIEWER";
   const canManageProcesses = hasRole(user?.role, ["SUPER_ADMIN", "PROCESS_ADMIN"]);
   const canUsePastDates = hasRole(user?.role, ["SUPER_ADMIN"]);
   const isCreate = !event?.id;
@@ -97,7 +98,6 @@ export default function EventDetailModal({
       financial_year: event?.financial_year ?? findFinancialYearForDate(yearsQuery.data?.items ?? [], selectedDate),
       process_type: event?.process_type ?? 0,
       process_owner: event?.process_owner ?? 0,
-      reminder_days: event?.reminder_days ?? 3,
       status: event?.status ?? "active",
     }),
     [event, selectedDate, yearsQuery.data],
@@ -198,15 +198,11 @@ export default function EventDetailModal({
               <Label>Process Type</Label>
               <Value text={event?.process_type_name || "-"} />
             </div>
-            {!isAnonymous ? (
+            {!isPublicView ? (
               <>
                 <div>
                   <Label>Process Owner</Label>
                   <Value text={event?.process_owner_name || "-"} />
-                </div>
-                <div>
-                  <Label>Reminder</Label>
-                  <Value text={`${event?.reminder_days ?? 0} day(s)`} />
                 </div>
               </>
             ) : null}
