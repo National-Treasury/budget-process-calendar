@@ -9,6 +9,7 @@ from .views import (
     RefreshView,
     RegisterView,
     ResendVerificationCodeView,
+    TechnicalContactUserListView,
     UserDetailView,
     UserListView,
     VerifyEmailCodeView,
@@ -25,6 +26,7 @@ urlpatterns = [
     path("change-password", ChangePasswordView.as_view(), name="change-password"),
     path("me", MeView.as_view(), name="me"),
     path("contact-users", ContactUserListView.as_view(), name="contact-users"),
+    path("technical-contact-users", TechnicalContactUserListView.as_view(), name="technical-contact-users"),
     path("users", UserListView.as_view(), name="users"),
     path("users/<int:pk>", UserDetailView.as_view(), name="user-detail"),
 ]

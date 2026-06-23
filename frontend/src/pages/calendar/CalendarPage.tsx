@@ -23,7 +23,7 @@ import { listFinancialYears } from "../../features/financial-years/api";
 import { listProcessOwners } from "../../features/process-owners/api";
 import { listProcessTypes } from "../../features/process-types/api";
 import { getAccessToken, getStoredUser } from "../../lib/auth";
-import { cn, getErrorMessage, hasRole, isTreasuryEmail } from "../../lib/utils";
+import { cn, getErrorMessage, hasRole } from "../../lib/utils";
 import type { CalendarAnnualResponse, CalendarEventSummary, CalendarMonthlyResponse } from "../../features/calendar/types";
 import type { CalendarEvent, FinancialYear } from "../../types";
 
@@ -231,7 +231,7 @@ export default function CalendarPage() {
   const user = getStoredUser();
   const isAuthenticated = Boolean(getAccessToken() && user);
   const isAnonymous = !isAuthenticated;
-  const isPublicView = isAnonymous || (user?.role === "VIEWER" && !isTreasuryEmail(user?.email));
+  const isPublicView = isAnonymous || user?.role === "VIEWER";
   const canManageMilestones = isAuthenticated && hasRole(user?.role, ["SUPER_ADMIN", "PROCESS_ADMIN"]);
   const canUsePastDates = isAuthenticated && hasRole(user?.role, ["SUPER_ADMIN"]);
 

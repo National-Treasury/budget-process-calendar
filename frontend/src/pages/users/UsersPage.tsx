@@ -67,7 +67,11 @@ export default function UsersPage() {
       errorMessage: "Unable to add user.",
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["users"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["users"] }),
+        queryClient.invalidateQueries({ queryKey: ["contact-users"] }),
+        queryClient.invalidateQueries({ queryKey: ["technical-contact-users"] }),
+      ]);
       setOpen(false);
     },
   });
@@ -78,7 +82,11 @@ export default function UsersPage() {
       errorMessage: "Unable to update user.",
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["users"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["users"] }),
+        queryClient.invalidateQueries({ queryKey: ["contact-users"] }),
+        queryClient.invalidateQueries({ queryKey: ["technical-contact-users"] }),
+      ]);
       setOpen(false);
       setEditing(null);
     },
@@ -90,7 +98,11 @@ export default function UsersPage() {
       errorMessage: "Unable to delete user.",
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["users"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["users"] }),
+        queryClient.invalidateQueries({ queryKey: ["contact-users"] }),
+        queryClient.invalidateQueries({ queryKey: ["technical-contact-users"] }),
+      ]);
     },
   });
 
@@ -112,6 +124,10 @@ export default function UsersPage() {
       {
         header: "External contact",
         render: (row: AuthUser) => <Badge tone={row.show_external_contact ? "success" : "neutral"}>{row.show_external_contact ? "Shown" : "Hidden"}</Badge>,
+      },
+      {
+        header: "Technical queries",
+        render: (row: AuthUser) => <Badge tone={row.show_technical_contact ? "success" : "neutral"}>{row.show_technical_contact ? "Shown" : "Hidden"}</Badge>,
       },
       {
         header: "Actions",
@@ -232,6 +248,7 @@ export default function UsersPage() {
                   role: editing.role,
                   assigned_process_types: editing.assigned_process_types,
                   show_external_contact: editing.show_external_contact,
+                  show_technical_contact: editing.show_technical_contact,
                 }
                 : undefined
             }
