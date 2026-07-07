@@ -53,6 +53,21 @@ class ProcessOwnerSerializer(serializers.ModelSerializer):
     def get_process_type_names(self, obj):
         return [process_type.name for process_type in obj.process_types.all()]
 
+    def create(self, validated_data):
+        process_types = list(validated_data.pop("process_types", []))
+        process_owner = super().create(validated_data)
+        if process_types:
+            process_owner.process_types.set(process_types)
+        return process_owner
+
+    def update(self, instance, validated_data):
+        process_types = validated_data.pop("process_types", None)
+        process_owner = super().update(instance, validated_data)
+
+        if process_types is not None:
+            process_owner.process_types.set(process_types)
+        return process_owner
+
 
 class HolidaySerializer(serializers.ModelSerializer):
     financial_year_name = serializers.CharField(source="financial_year.name", read_only=True)

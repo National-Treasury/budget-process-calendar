@@ -9,6 +9,7 @@ from openpyxl import load_workbook
 from apps.accounts.models import User
 from apps.calendar_master.models import FinancialYear, ProcessOwner, ProcessType
 from apps.events.models import CalendarEvent
+from apps.notifications.services.notification_service import NotificationServiceInstance
 
 PROCESS_TYPE_COLOR_OPTIONS = [
     "#8c1603",
@@ -453,6 +454,7 @@ def import_budget_workbook(*, file_obj, actor: User, unallocated_financial_year:
             if user_link not in linked_user_ids and not user.assigned_process_types.filter(id=process_type.id).exists():
                 user.assigned_process_types.add(process_type)
                 users_updated += 1
+                NotificationServiceInstance.ensure_process_types_enabled_for_user(user=user, process_type_ids={process_type.id})
             linked_user_ids.add(user_link)
 
     def upsert_event(row: UploadRow, fy_name: str) -> None:
