@@ -15,8 +15,6 @@ from apps.common.permissions import (
     IsEditorOrAbove,
     IsViewerOrAbove,
     ensure_process_admin_can_access_process_type,
-    get_assigned_process_type_ids,
-    is_process_admin_scoped,
 )
 from apps.events.models import CalendarEvent, EventHistory
 from apps.events.serializers import CalendarEventSerializer, EventHistorySerializer
@@ -47,8 +45,6 @@ def event_search(request):
         queryset = EventSearchServiceInstance.search_events(filters)
     except SearchValidationError as error:
         return fail("EVENT_SEARCH_FAILED", str(error), status=status.HTTP_400_BAD_REQUEST)
-    if is_process_admin_scoped(request.user):
-        queryset = queryset.filter(process_type_id__in=get_assigned_process_type_ids(request.user))
 
     paginator = StandardPagination()
     page = paginator.paginate_queryset(queryset, request)

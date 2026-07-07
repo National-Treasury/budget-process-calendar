@@ -573,6 +573,10 @@ export default function CalendarPage() {
                       canUsePastDates={canUsePastDates}
                       isMoving={moveEventMutation.isPending}
                       onMoveEvent={async (calendarEvent, targetDate) => {
+                        if (!calendarEvent.can_manage) {
+                          setDragFeedback("You can only move processes assigned to your process types.");
+                          return;
+                        }
                         await moveEventMutation.mutateAsync({ eventId: calendarEvent.id, startDate: targetDate });
                       }}
                     />

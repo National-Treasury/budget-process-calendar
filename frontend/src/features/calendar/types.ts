@@ -26,6 +26,7 @@ export interface CalendarEventSummary
     | "process_owner_name"
     | "reminder_days"
     | "status"
+    | "can_manage"
   > {}
 
 export interface CalendarMonthlyDay {

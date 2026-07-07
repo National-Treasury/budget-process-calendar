@@ -8,6 +8,7 @@ from urllib.request import Request, urlopen
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 
+from apps.common.permissions import get_assigned_process_type_ids
 from apps.events.models import CalendarEvent
 from apps.integrations.models import IntegrationSettings, OutlookEventMapping
 from apps.integrations.services.integration_service import IntegrationServiceInstance
@@ -53,7 +54,7 @@ class OutlookService:
         if cls._user_can_see_all_calendar_events(user):
             return events.order_by("start_date", "title")
 
-        process_type_ids = list(user.assigned_process_types.values_list("id", flat=True))
+        process_type_ids = sorted(get_assigned_process_type_ids(user))
         if not process_type_ids:
             return events.none()
         return events.filter(process_type_id__in=process_type_ids).order_by("start_date", "title")

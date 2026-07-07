@@ -53,6 +53,7 @@ function getEventRestrictionReason(event: CalendarEvent, canOverrideWorkflow: bo
 export default function EventsPage() {
   const queryClient = useQueryClient();
   const user = getStoredUser();
+  const isProcessAdmin = user?.role === "PROCESS_ADMIN";
   const canEditEvents = hasRole(user?.role, ["SUPER_ADMIN", "PROCESS_ADMIN"]);
   const canDelete = hasRole(user?.role, ["SUPER_ADMIN", "PROCESS_ADMIN"]);
   const canOverrideWorkflow = hasRole(user?.role, ["SUPER_ADMIN"]);
@@ -240,6 +241,7 @@ export default function EventsPage() {
   });
 
   const events = eventsQuery.data?.items ?? [];
+  const manageableEvents = useMemo(() => events.filter((event) => event.can_manage), [events]);
 
   useEffect(() => {
     setSelectedIds((current) => current.filter((id) => events.some((event) => event.id === id)));
@@ -249,9 +251,16 @@ export default function EventsPage() {
     () => (yearsQuery.data?.items ?? []).map((item) => ({ label: item.name, value: item.id })),
     [yearsQuery.data],
   );
-  const typeOptions = useMemo(
+  const filterTypeOptions = useMemo(
     () => (typesQuery.data?.items ?? []).map((item) => ({ label: item.name, value: item.id })),
     [typesQuery.data],
+  );
+  const formTypeOptions = useMemo(
+    () =>
+      (typesQuery.data?.items ?? [])
+        .filter((item) => !isProcessAdmin || user?.assigned_process_types.includes(item.id))
+        .map((item) => ({ label: item.name, value: item.id })),
+    [isProcessAdmin, typesQuery.data, user?.assigned_process_types],
   );
   const ownerOptions = useMemo(
     () => (ownersQuery.data?.items ?? []).map((item) => ({ label: item.name, value: item.id })),
@@ -269,7 +278,8 @@ export default function EventsPage() {
   const recurringBaseEvents = useMemo(
     () =>
       events.filter(
-        (event) => !event.is_unallocated && !!event.start_date && !event.recurring_event && !recurringRulesByBaseEvent[event.id],
+        (event) =>
+          event.can_manage && !event.is_unallocated && !!event.start_date && !event.recurring_event && !recurringRulesByBaseEvent[event.id],
       ),
     [events, recurringRulesByBaseEvent],
   );
@@ -277,7 +287,7 @@ export default function EventsPage() {
     () => recurringBaseEvents.map((event) => ({ label: event.title, value: event.id })),
     [recurringBaseEvents],
   );
-  const allSelected = events.length > 0 && selectedIds.length === events.length;
+  const allSelected = manageableEvents.length > 0 && selectedIds.length === manageableEvents.length;
   const hasActiveFilters = Boolean(
     search || financialYearFilter || processTypeFilter || processOwnerFilter || startDateAfterFilter || startDateBeforeFilter,
   );
@@ -291,7 +301,7 @@ export default function EventsPage() {
       pills.push(`Year: ${yearLabel}`);
     }
     if (processTypeFilter) {
-      const typeLabel = typeOptions.find((option) => String(option.value) === processTypeFilter)?.label ?? processTypeFilter;
+      const typeLabel = filterTypeOptions.find((option) => String(option.value) === processTypeFilter)?.label ?? processTypeFilter;
       pills.push(`Type: ${typeLabel}`);
     }
     if (processOwnerFilter) {
@@ -313,7 +323,7 @@ export default function EventsPage() {
     search,
     startDateAfterFilter,
     startDateBeforeFilter,
-    typeOptions,
+    filterTypeOptions,
     yearOptions,
   ]);
 
@@ -336,7 +346,7 @@ export default function EventsPage() {
                 <input
                   type="checkbox"
                   checked={allSelected}
-                  onChange={() => setSelectedIds(allSelected ? [] : events.map((event) => event.id))}
+                  onChange={() => setSelectedIds(allSelected ? [] : manageableEvents.map((event) => event.id))}
                   aria-label="Select all events"
                   className="h-4 w-4 rounded border-slate-300"
                 />
@@ -347,6 +357,7 @@ export default function EventsPage() {
                 <input
                   type="checkbox"
                   checked={selectedIds.includes(row.id)}
+                  disabled={!row.can_manage}
                   onChange={() =>
                     setSelectedIds((current) =>
                       current.includes(row.id) ? current.filter((id) => id !== row.id) : [...current, row.id],
@@ -365,7 +376,7 @@ export default function EventsPage() {
         header: sortableHeader("Process", "title"),
         render: (row: CalendarEvent) => {
           const restrictionReason = getEventRestrictionReason(row, canOverrideWorkflow);
-          const canOpenFromTitle = canEditEvents && !restrictionReason;
+          const canOpenFromTitle = canEditEvents && row.can_manage && !restrictionReason;
           return (
             <div className="space-y-2">
               {canOpenFromTitle ? (
@@ -383,7 +394,6 @@ export default function EventsPage() {
               ) : (
                 <p className="font-medium text-slate-900">{row.title}</p>
               )}
-              {canEditEvents && restrictionReason ? <p className="text-xs text-amber-700">{restrictionReason}</p> : null}
             </div>
           );
         },
@@ -424,6 +434,7 @@ export default function EventsPage() {
         header: "",
         render: (row: CalendarEvent) => {
           const restrictionReason = getEventRestrictionReason(row, canOverrideWorkflow);
+          const isManageable = row.can_manage;
           if (!canEditEvents) {
             return (
               <Button
@@ -442,7 +453,7 @@ export default function EventsPage() {
               <div className="flex flex-wrap items-start gap-2">
                 <Button
                   variant="ghost"
-                  disabled={!!restrictionReason}
+                  disabled={!isManageable || !!restrictionReason}
                   className="h-9 w-9 !px-0 !py-0"
                   aria-label={`Edit ${row.title}`}
                   title="Edit"
@@ -456,7 +467,7 @@ export default function EventsPage() {
                 </Button>
                 <Button
                   variant="ghost"
-                  disabled={duplicateMutation.isPending || !!restrictionReason}
+                  disabled={!isManageable || duplicateMutation.isPending || !!restrictionReason}
                   className="h-9 w-9 !px-0 !py-0"
                   aria-label={`Duplicate ${row.title}`}
                   title="Duplicate"
@@ -476,7 +487,7 @@ export default function EventsPage() {
                 {canDelete ? (
                   <Button
                     variant="danger"
-                    disabled={!!restrictionReason}
+                    disabled={!isManageable || !!restrictionReason}
                     className="h-9 w-9 !px-0 !py-0"
                     aria-label={`Delete ${row.title}`}
                     title="Delete"
@@ -490,8 +501,10 @@ export default function EventsPage() {
                   </Button>
                 ) : null}
               </div>
-              {restrictionReason ? (
-                <p className="text-xs text-amber-700">{restrictionReason}</p>
+              {restrictionReason || !isManageable ? (
+                <p className="text-xs text-amber-700">
+                  {restrictionReason ?? "You can view this process, but only edit processes assigned to you."}
+                </p>
               ) : null}
             </div>
           );
@@ -506,6 +519,7 @@ export default function EventsPage() {
       deleteMutation,
       duplicateMutation,
       events,
+      manageableEvents,
       mutation,
       ordering,
       recurringRulesByBaseEvent,
@@ -577,7 +591,7 @@ export default function EventsPage() {
                       <Badge tone="warning">{rule.generated_instances_count} generated</Badge>
                     </div>
                     <p className="mt-4 text-sm text-slate-600">Runs until {formatDate(rule.end_date)}.</p>
-                    {canDelete ? (
+                    {canDelete && rule.can_manage ? (
                       <Button
                         variant="ghost"
                         className="mt-4"
@@ -633,7 +647,7 @@ export default function EventsPage() {
                   <Select
                     label="Process type"
                     placeholder="All process types"
-                    options={typeOptions}
+                    options={filterTypeOptions}
                     value={processTypeFilter}
                     onChange={(event) => setProcessTypeFilter(event.target.value)}
                   />
@@ -676,7 +690,7 @@ export default function EventsPage() {
             <BulkActionToolbar
               selectedCount={selectedIds.length}
               ownerOptions={ownerOptions}
-              typeOptions={typeOptions}
+              typeOptions={formTypeOptions}
               canDelete={canDelete}
               isApplyingFields={bulkUpdateFieldsMutation.isPending}
               isShifting={bulkShiftMutation.isPending}
@@ -707,6 +721,10 @@ export default function EventsPage() {
                 bulkDeleteMutation.error,
                 "A bulk operation failed. Review workflow restrictions and locked-year controls, then try again.",
               )}
+            </PageCard>
+          ) : isProcessAdmin ? (
+            <PageCard className="border-dashed border-slate-300 bg-slate-50/90 text-sm text-slate-600">
+              You can view all processes, but you can only add or edit processes assigned to your process types.
             </PageCard>
           ) : bulkFeedback ? (
             <PageCard className="border border-emerald-200 bg-emerald-50/80 text-sm text-emerald-700">{bulkFeedback}</PageCard>
@@ -740,7 +758,7 @@ export default function EventsPage() {
         modalContent={
           <EventForm
             financialYearOptions={yearOptions}
-            processTypeOptions={typeOptions}
+            processTypeOptions={formTypeOptions}
             processOwnerOptions={ownerOptions}
             initialValues={
               editing

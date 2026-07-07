@@ -8,6 +8,7 @@ from django.contrib.auth import get_user_model
 from django.core.mail import EmailMultiAlternatives
 from django.utils import timezone
 
+from apps.common.permissions import get_assigned_process_type_ids
 from apps.calendar_master.models import FinancialYear, ProcessOwner, ProcessType
 from apps.events.models import CalendarEvent
 from apps.notifications.models import NotificationItem, NotificationPreferences
@@ -103,9 +104,7 @@ class NotificationService:
     def _event_is_relevant_to_user(*, event: CalendarEvent, user) -> bool:
         if getattr(user, "is_superuser", False) or getattr(user, "role", "") in {"SUPER_ADMIN", "CALENDAR_ADMIN"}:
             return True
-        assigned_process_type_ids = {
-            process_type.id for process_type in getattr(user, "assigned_process_types").all()
-        }
+        assigned_process_type_ids = get_assigned_process_type_ids(user)
         return bool(event.process_type_id and event.process_type_id in assigned_process_type_ids)
 
     @staticmethod
@@ -334,11 +333,16 @@ class NotificationService:
             recipient_ids.add(changed_by.id)
 
         if event.process_type_id:
-            assigned_users = User.objects.filter(
+            directly_assigned_users = User.objects.filter(
                 assigned_process_types=event.process_type_id,
                 is_active=True,
             ).values_list("id", flat=True)
-            recipient_ids.update(assigned_users)
+            recipient_ids.update(directly_assigned_users)
+
+            process_admins = User.objects.filter(role="PROCESS_ADMIN", is_active=True).prefetch_related("assigned_process_types")
+            for process_admin in process_admins:
+                if event.process_type_id in get_assigned_process_type_ids(process_admin):
+                    recipient_ids.add(process_admin.id)
 
         created_count = 0
         grouped_count = 0

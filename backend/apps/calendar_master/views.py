@@ -55,12 +55,6 @@ class ProcessTypeViewSet(AdminWriteMixin, viewsets.ModelViewSet):
     serializer_class = ProcessTypeSerializer
     ordering_fields = ["name", "description", "color", "is_active", "created_at", "updated_at"]
 
-    def get_queryset(self):
-        queryset = super().get_queryset()
-        if is_process_admin_scoped(self.request.user):
-            return queryset.filter(id__in=get_assigned_process_type_ids(self.request.user))
-        return queryset
-
     def perform_destroy(self, instance):
         linked_events = instance.events.count()
         if linked_events > 0:

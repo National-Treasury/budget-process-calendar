@@ -3,10 +3,14 @@ from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
+from apps.accounts.services.process_admin_scope import get_effective_process_type_ids
+from apps.calendar_master.models import ProcessType
+
 from .models import User
 
 
 class UserSerializer(serializers.ModelSerializer):
+    assigned_process_types = serializers.SerializerMethodField()
     assigned_process_type_names = serializers.SerializerMethodField()
 
     class Meta:
@@ -27,7 +31,11 @@ class UserSerializer(serializers.ModelSerializer):
         ]
 
     def get_assigned_process_type_names(self, obj):
-        return [process_type.name for process_type in obj.assigned_process_types.all()]
+        process_type_ids = get_effective_process_type_ids(obj)
+        return list(ProcessType.objects.filter(id__in=process_type_ids).order_by("name").values_list("name", flat=True))
+
+    def get_assigned_process_types(self, obj):
+        return sorted(get_effective_process_type_ids(obj))
 
 
 class ContactUserSerializer(serializers.ModelSerializer):

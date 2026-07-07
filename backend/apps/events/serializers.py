@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from apps.common.permissions import can_manage_process_type
+
 from .models import CalendarEvent, EventHistory, RecurringEvent
 
 
@@ -84,12 +86,18 @@ class CalendarEventSerializer(CalendarEventWriteSerializer):
     process_type_name = serializers.CharField(source="process_type.name", read_only=True)
     process_type_color = serializers.CharField(source="process_type.color", read_only=True, default="#64748b")
     process_owner_name = serializers.SerializerMethodField()
+    can_manage = serializers.SerializerMethodField()
 
     def get_process_owner_name(self, obj):
         request = self.context.get("request")
         if request is not None and not getattr(getattr(request, "user", None), "is_authenticated", False):
             return ""
         return obj.process_owner.name
+
+    def get_can_manage(self, obj):
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        return can_manage_process_type(user, obj.process_type_id)
 
     class Meta:
         model = CalendarEvent
@@ -102,6 +110,7 @@ class CalendarEventSerializer(CalendarEventWriteSerializer):
             "process_type_name",
             "process_type_color",
             "process_owner_name",
+            "can_manage",
             "recurring_event",
             "source_event",
             "duplicated_from_financial_year",
@@ -188,12 +197,18 @@ class RecurringEventBaseSerializer(serializers.ModelSerializer):
 class RecurringEventSerializer(RecurringEventBaseSerializer):
     base_event_title = serializers.CharField(source="base_event.title", read_only=True)
     generated_instances_count = serializers.SerializerMethodField()
+    can_manage = serializers.SerializerMethodField()
 
     class Meta(RecurringEventBaseSerializer.Meta):
-        fields = [*RecurringEventBaseSerializer.Meta.fields, "base_event_title", "generated_instances_count"]
+        fields = [*RecurringEventBaseSerializer.Meta.fields, "base_event_title", "generated_instances_count", "can_manage"]
 
     def get_generated_instances_count(self, obj):
         return obj.generated_events.count()
+
+    def get_can_manage(self, obj):
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        return can_manage_process_type(user, obj.base_event.process_type_id)
 
 
 class EventHistorySerializer(serializers.ModelSerializer):

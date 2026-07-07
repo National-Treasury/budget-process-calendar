@@ -45,8 +45,9 @@ export default function EventDetailModal({
   const isAnonymous = !user;
   const isPublicView = isAnonymous || user?.role === "VIEWER";
   const canManageProcesses = hasRole(user?.role, ["SUPER_ADMIN", "PROCESS_ADMIN"]);
-  const canUsePastDates = hasRole(user?.role, ["SUPER_ADMIN"]);
   const isCreate = !event?.id;
+  const canManageSelectedProcess = canManageProcesses && (isCreate || Boolean(event?.can_manage));
+  const canUsePastDates = hasRole(user?.role, ["SUPER_ADMIN"]);
   const [isEditing, setIsEditing] = useState(isCreate);
 
   useEffect(() => {
@@ -75,8 +76,11 @@ export default function EventDetailModal({
     [yearsQuery.data],
   );
   const typeOptions = useMemo(
-    () => (typesQuery.data?.items ?? []).map((item) => ({ label: item.name, value: item.id })),
-    [typesQuery.data],
+    () =>
+      (typesQuery.data?.items ?? [])
+        .filter((item) => user?.role !== "PROCESS_ADMIN" || user.assigned_process_types.includes(item.id))
+        .map((item) => ({ label: item.name, value: item.id })),
+    [typesQuery.data, user?.assigned_process_types, user?.role],
   );
   const ownerOptions = useMemo(
     () => (ownersQuery.data?.items ?? []).map((item) => ({ label: item.name, value: item.id })),
@@ -160,7 +164,7 @@ export default function EventDetailModal({
           Process form data could not be loaded.
         </div>
       ) : null}
-      {!dependenciesLoading && !dependenciesError && isEditing && canManageProcesses ? (
+      {!dependenciesLoading && !dependenciesError && isEditing && canManageSelectedProcess ? (
         <EventForm
           financialYearOptions={yearOptions}
           processTypeOptions={typeOptions}
@@ -175,7 +179,7 @@ export default function EventDetailModal({
           }}
         />
       ) : null}
-      {!dependenciesLoading && !dependenciesError && (!isEditing || !canManageProcesses) ? (
+      {!dependenciesLoading && !dependenciesError && (!isEditing || !canManageSelectedProcess) ? (
         <div className="space-y-6 pt-4">
           <div className="grid gap-4 md:grid-cols-2">
             <div className="md:col-span-2">
@@ -209,7 +213,7 @@ export default function EventDetailModal({
           </div>
           <div className="flex items-center justify-between border-t border-slate-100 pt-2">
             <div>
-              {event?.id && canManageProcesses ? (
+              {event?.id && canManageSelectedProcess ? (
                 <Button
                   variant="danger"
                   disabled={deleteMutation.isPending}
@@ -229,9 +233,14 @@ export default function EventDetailModal({
               <Button variant="ghost" onClick={handleClose}>
                 Close
               </Button>
-              {canManageProcesses ? <Button onClick={() => setIsEditing(true)}>Edit</Button> : null}
+              {canManageSelectedProcess ? <Button onClick={() => setIsEditing(true)}>Edit</Button> : null}
             </div>
           </div>
+          {!isCreate && canManageProcesses && !event?.can_manage ? (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+              You can view this process, but you can only edit or delete processes assigned to your process types.
+            </div>
+          ) : null}
           {deleteMutation.isError ? (
             <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
               {getErrorMessage(deleteMutation.error, "Unable to delete the process.")}

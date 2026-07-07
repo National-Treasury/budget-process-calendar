@@ -24,6 +24,7 @@ type EventOrdering = NonNullable<EventSearchParams["ordering"]>;
 export default function UnallocatedEventsPage() {
   const queryClient = useQueryClient();
   const user = getStoredUser();
+  const isProcessAdmin = user?.role === "PROCESS_ADMIN";
   const canEditEvents = hasRole(user?.role, ["SUPER_ADMIN", "PROCESS_ADMIN"]);
   const canDelete = hasRole(user?.role, ["SUPER_ADMIN", "PROCESS_ADMIN"]);
   const canUsePastDates = hasRole(user?.role, ["SUPER_ADMIN"]);
@@ -89,9 +90,16 @@ export default function UnallocatedEventsPage() {
     () => (yearsQuery.data?.items ?? []).map((item) => ({ label: item.name, value: item.id })),
     [yearsQuery.data],
   );
-  const typeOptions = useMemo(
+  const filterTypeOptions = useMemo(
     () => (typesQuery.data?.items ?? []).map((item) => ({ label: item.name, value: item.id })),
     [typesQuery.data],
+  );
+  const formTypeOptions = useMemo(
+    () =>
+      (typesQuery.data?.items ?? [])
+        .filter((item) => !isProcessAdmin || user?.assigned_process_types.includes(item.id))
+        .map((item) => ({ label: item.name, value: item.id })),
+    [isProcessAdmin, typesQuery.data, user?.assigned_process_types],
   );
   const ownerOptions = useMemo(
     () => (ownersQuery.data?.items ?? []).map((item) => ({ label: item.name, value: item.id })),
@@ -127,6 +135,7 @@ export default function UnallocatedEventsPage() {
             <div className="flex flex-wrap gap-2">
               <Button
                 variant="ghost"
+                disabled={!row.can_manage}
                 className="h-9 w-9 !px-0 !py-0"
                 aria-label={`Schedule ${row.title}`}
                 title="Schedule"
@@ -141,6 +150,7 @@ export default function UnallocatedEventsPage() {
               {canDelete ? (
                 <Button
                   variant="danger"
+                  disabled={!row.can_manage}
                   className="h-9 w-9 !px-0 !py-0"
                   aria-label={`Delete ${row.title}`}
                   title="Delete"
@@ -199,7 +209,7 @@ export default function UnallocatedEventsPage() {
             <Select
               label="Process type"
               placeholder="All process types"
-              options={typeOptions}
+              options={filterTypeOptions}
               value={processTypeFilter}
               onChange={(event) => setProcessTypeFilter(event.target.value)}
             />
@@ -216,6 +226,10 @@ export default function UnallocatedEventsPage() {
           !canEditEvents ? (
             <PageCard className="border-dashed border-slate-300 bg-slate-50/90 text-sm text-slate-600">
               You have read-only access.
+            </PageCard>
+          ) : isProcessAdmin ? (
+            <PageCard className="border-dashed border-slate-300 bg-slate-50/90 text-sm text-slate-600">
+              You can view all unknown dates processes, but you can only add or edit the ones assigned to your process types.
             </PageCard>
           ) : undefined
         }
@@ -246,7 +260,7 @@ export default function UnallocatedEventsPage() {
         modalContent={
           <EventForm
             financialYearOptions={yearOptions}
-            processTypeOptions={typeOptions}
+            processTypeOptions={formTypeOptions}
             processOwnerOptions={ownerOptions}
             initialValues={
               editing
