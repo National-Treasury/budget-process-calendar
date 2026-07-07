@@ -7,6 +7,7 @@ import type { Role } from "../../types";
 
 const items = [
   { href: "/calendar", label: "Calendar" },
+  { href: "/exports", label: "Exports" },
   { href: "/notifications", label: "Notification Center" },
   // { href: "/settings/webhooks", label: "Webhooks", requiredRoles: ["SUPER_ADMIN"] as Role[] },
   { href: "/settings/integrations", label: "Integrations" },
@@ -28,7 +29,7 @@ function SidebarNav({ onNavigate, role }: { onNavigate?: () => void; role?: Role
       return ["Calendar", "Integrations"].includes(item.label);
     }
     if (role === "VIEWER") {
-      return ["Calendar", "Notification Center", "Integrations"].includes(item.label);
+      return ["Calendar", "Exports", "Notification Center", "Integrations"].includes(item.label);
     }
     // Otherwise filter by roles
     return !item.requiredRoles || hasRole(role, item.requiredRoles);

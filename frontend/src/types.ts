@@ -88,6 +88,7 @@ export interface CalendarEvent {
   financial_year_archived: boolean;
   reminder_days: number;
   status: EventStatus;
+  can_manage: boolean;
   recurring_event: number | null;
   source_event: number | null;
   duplicated_from_financial_year: number | null;
@@ -149,6 +150,7 @@ export interface RecurringEvent {
   interval: number;
   end_date: string;
   generated_instances_count: number;
+  can_manage: boolean;
   created_at: string;
   updated_at: string;
 }

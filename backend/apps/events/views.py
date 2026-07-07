@@ -14,8 +14,6 @@ from apps.common.permissions import (
     IsViewerOrAbove,
     IsViewerOrReadOnly,
     ensure_process_admin_can_access_process_type,
-    get_assigned_process_type_ids,
-    is_process_admin_scoped,
 )
 from apps.events.filters import CalendarEventFilter
 from apps.events.models import CalendarEvent, RecurringEvent
@@ -57,10 +55,7 @@ class CalendarEventViewSet(viewsets.ModelViewSet):
         return [IsEditorOrAbove()]
 
     def get_queryset(self):
-        queryset = super().get_queryset()
-        if is_process_admin_scoped(self.request.user):
-            return queryset.filter(process_type_id__in=get_assigned_process_type_ids(self.request.user))
-        return queryset
+        return super().get_queryset()
 
     def perform_create(self, serializer):
         process_type = serializer.validated_data.get("process_type")
@@ -221,10 +216,7 @@ class RecurringEventListCreateView(ListCreateAPIView):
     queryset = RecurringEvent.objects.select_related("base_event").prefetch_related("generated_events")
 
     def get_queryset(self):
-        queryset = super().get_queryset()
-        if is_process_admin_scoped(self.request.user):
-            return queryset.filter(base_event__process_type_id__in=get_assigned_process_type_ids(self.request.user))
-        return queryset
+        return super().get_queryset()
 
     def get_permissions(self):
         if self.request.method == "GET":
@@ -260,10 +252,7 @@ class RecurringEventDeleteView(DestroyAPIView):
     permission_classes = [IsEditorOrAbove]
 
     def get_queryset(self):
-        queryset = super().get_queryset()
-        if is_process_admin_scoped(self.request.user):
-            return queryset.filter(base_event__process_type_id__in=get_assigned_process_type_ids(self.request.user))
-        return queryset
+        return super().get_queryset()
 
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()

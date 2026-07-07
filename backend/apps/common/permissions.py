@@ -1,6 +1,8 @@
 from rest_framework.permissions import BasePermission, SAFE_METHODS
 from rest_framework.exceptions import PermissionDenied
 
+from apps.accounts.services.process_admin_scope import get_effective_process_type_ids
+
 
 class HasPlatformRole(BasePermission):
     allowed_roles = []
@@ -43,18 +45,24 @@ class IsViewerOrReadOnly(BasePermission):
 
 
 def get_assigned_process_type_ids(user) -> set[int]:
-    if not user or not getattr(user, "is_authenticated", False):
-        return set()
-    return set(user.assigned_process_types.values_list("id", flat=True))
+    return get_effective_process_type_ids(user)
 
 
 def is_process_admin_scoped(user) -> bool:
     return bool(user and getattr(user, "role", "") == "PROCESS_ADMIN")
 
 
+def can_manage_process_type(user, process_type_id: int | None) -> bool:
+    if not user or not getattr(user, "is_authenticated", False):
+        return False
+    if getattr(user, "role", "") != "PROCESS_ADMIN":
+        return True
+    assigned_ids = get_assigned_process_type_ids(user)
+    return bool(process_type_id and process_type_id in assigned_ids)
+
+
 def ensure_process_admin_can_access_process_type(user, process_type_id: int | None):
     if not is_process_admin_scoped(user):
         return
-    assigned_ids = get_assigned_process_type_ids(user)
-    if not process_type_id or process_type_id not in assigned_ids:
+    if not can_manage_process_type(user, process_type_id):
         raise PermissionDenied("You can only access records for your assigned process types.")

@@ -22,6 +22,7 @@ import NotificationsPage from "../pages/notifications/NotificationsPage";
 import UsersPage from "../pages/users/UsersPage";
 import HelpPage from "../pages/help/HelpPage";
 import DashboardPage from "../pages/dashboard/DashboardPage";
+import ExportsPage from "../pages/reports/ExportsPage";
 import { getAccessToken } from "../lib/auth";
 
 function PublicDashboardRoute() {
@@ -123,6 +124,7 @@ export const router = createBrowserRouter([
         path: "/events/bulk-upload",
         element: <BulkUploadPage />,
       },
+      { path: "/exports", element: <ExportsPage /> },
       { path: "/users", element: <UsersPage /> },
       { path: "/help", element: <HelpPage /> },
       { path: "/notifications", element: <NotificationsPage /> },

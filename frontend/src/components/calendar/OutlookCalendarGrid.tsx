@@ -138,9 +138,9 @@ export default function OutlookCalendarGrid({
                 {cell.data.events.map((event) => (
                   <div
                     key={event.id}
-                    draggable={canDrag && !isMoving}
+                    draggable={canDrag && event.can_manage && !isMoving}
                     onDragStart={(dragEvent) => {
-                      if (!canDrag || !onMoveEvent || isMoving) {
+                      if (!canDrag || !event.can_manage || !onMoveEvent || isMoving) {
                         return;
                       }
                       dragEvent.dataTransfer.effectAllowed = "move";
@@ -151,7 +151,7 @@ export default function OutlookCalendarGrid({
                       setDraggingEvent(null);
                       setDropDate(null);
                     }}
-                    className={cn("cursor-pointer", canDrag ? "cursor-grab active:cursor-grabbing" : "")}
+                    className={cn("cursor-pointer", canDrag && event.can_manage ? "cursor-grab active:cursor-grabbing" : "")}
                   >
                     <EventChip event={event} onClick={() => onSelectEvent(event)} />
                   </div>

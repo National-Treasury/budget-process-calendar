@@ -43,6 +43,20 @@ class ReportFilterSerializer(serializers.Serializer):
 class ReportsBaseView(APIView):
     filter_serializer_class = ReportFilterSerializer
 
+    @staticmethod
+    def _to_json_safe_value(value):
+        if hasattr(value, "isoformat"):
+            return value.isoformat()
+        if isinstance(value, dict):
+            return {key: ReportsBaseView._to_json_safe_value(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [ReportsBaseView._to_json_safe_value(item) for item in value]
+        return value
+
+    @classmethod
+    def _json_safe_filters(cls, filters: dict):
+        return {key: cls._to_json_safe_value(value) for key, value in filters.items()}
+
     def _validated_filters(self, request):
         allowed_keys = set(self.filter_serializer_class().fields.keys())
         payload = {key: value for key, value in request.query_params.items() if key in allowed_keys}
@@ -66,7 +80,7 @@ class ReportsBaseView(APIView):
                 "mode": "report_export",
                 "export_type": export_type,
                 "row_count": row_count,
-                "filters": filters,
+                "filters": ReportsBaseView._json_safe_filters(filters),
             },
         )
 

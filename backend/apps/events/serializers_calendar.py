@@ -1,5 +1,6 @@
 from rest_framework import serializers
 
+from apps.common.permissions import can_manage_process_type
 from apps.events.models import CalendarEvent
 
 
@@ -10,12 +11,18 @@ class CalendarEventSummarySerializer(serializers.ModelSerializer):
     process_type_name = serializers.CharField(source="process_type.name", read_only=True)
     process_owner_name = serializers.SerializerMethodField()
     process_type_color = serializers.CharField(source="process_type.color", read_only=True, default="#64748b")
+    can_manage = serializers.SerializerMethodField()
 
     def get_process_owner_name(self, obj):
         request = self.context.get("request")
         if not getattr(getattr(request, "user", None), "is_authenticated", False):
             return ""
         return obj.process_owner.name
+
+    def get_can_manage(self, obj):
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        return can_manage_process_type(user, obj.process_type_id)
 
     class Meta:
         model = CalendarEvent
@@ -42,6 +49,7 @@ class CalendarEventSummarySerializer(serializers.ModelSerializer):
             "reminder_days",
             "reminder_priority",
             "status",
+            "can_manage",
         ]
 
 
