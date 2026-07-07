@@ -173,6 +173,21 @@ class NotificationService:
         return preferences.process_types.filter(id=event.process_type_id).exists()
 
     @staticmethod
+    def _is_super_admin_user(user) -> bool:
+        return bool(user and getattr(user, "is_active", False) and (getattr(user, "is_superuser", False) or getattr(user, "role", "") == "SUPER_ADMIN"))
+
+    @classmethod
+    def ensure_process_types_enabled_for_user(cls, *, user, process_type_ids: list[int] | set[int]) -> None:
+        normalized_ids = {int(process_type_id) for process_type_id in process_type_ids if process_type_id}
+        if not normalized_ids:
+            return
+        preferences = cls.get_or_create_preferences(user=user)
+        existing_ids = set(preferences.process_types.values_list("id", flat=True))
+        missing_ids = normalized_ids - existing_ids
+        if missing_ids:
+            preferences.process_types.add(*ProcessType.objects.filter(id__in=missing_ids))
+
+    @staticmethod
     def _is_within_quiet_hours(*, preferences: NotificationPreferences, current_time) -> bool:
         if not preferences.quiet_hours_start or not preferences.quiet_hours_end:
             return False
@@ -328,8 +343,14 @@ class NotificationService:
         grouped_key = f"event:{event.id}:smart-change"
 
         User = get_user_model()
-        recipient_ids = {event.created_by_id}
-        if getattr(changed_by, "id", None):
+        recipient_ids: set[int] = set()
+        creator = getattr(event, "created_by", None)
+        if not creator and getattr(event, "created_by_id", None):
+            creator = User.objects.filter(id=event.created_by_id, is_active=True).first()
+        if cls._is_super_admin_user(creator):
+            recipient_ids.add(creator.id)
+
+        if cls._is_super_admin_user(changed_by):
             recipient_ids.add(changed_by.id)
 
         if event.process_type_id:

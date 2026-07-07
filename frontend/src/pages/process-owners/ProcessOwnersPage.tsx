@@ -14,10 +14,9 @@ import {
   updateProcessOwner,
 } from "../../features/process-owners/api";
 import { listProcessTypes } from "../../features/process-types/api";
-import { listUsers } from "../../features/users/api";
 import { getStoredUser } from "../../lib/auth";
 import { getErrorMessage, hasRole } from "../../lib/utils";
-import type { AuthUser, ProcessOwner, SelectOption } from "../../types";
+import type { ProcessOwner, SelectOption } from "../../types";
 
 type ProcessOwnerOrdering =
   | "name"
@@ -37,11 +36,6 @@ export default function ProcessOwnersPage() {
   const query = useQuery({
     queryKey: ["process-owners", ordering],
     queryFn: () => listProcessOwners({ ordering }),
-  });
-  const usersQuery = useQuery({
-    queryKey: ["process-owner-form", "users"],
-    queryFn: () => listUsers({ page_size: 100, ordering: "first_name" }),
-    enabled: canManage,
   });
   const processTypesQuery = useQuery({
     queryKey: ["process-owner-form", "process-types"],
@@ -123,23 +117,6 @@ export default function ProcessOwnersPage() {
     [canManage, deleteMutation, mutation, ordering],
   );
 
-  const userOptions: SelectOption[] = useMemo(() => {
-    const options = (usersQuery.data?.items ?? []).map((userOption: AuthUser) => {
-      const displayName = `${userOption.first_name} ${userOption.last_name}`.trim() || userOption.email;
-      return {
-        key: userOption.id,
-        label: displayName === userOption.email ? displayName : `${displayName} (${userOption.email})`,
-        value: displayName,
-      };
-    });
-
-    if (editing?.name && !options.some((option) => option.value === editing.name)) {
-      return [{ key: `current-${editing.id}`, label: editing.name, value: editing.name }, ...options];
-    }
-
-    return options;
-  }, [editing, usersQuery.data]);
-
   const processTypeOptions: SelectOption[] = useMemo(
     () =>
       (processTypesQuery.data?.items ?? []).map((processType) => ({
@@ -205,9 +182,7 @@ export default function ProcessOwnersPage() {
             }
             isSubmitting={mutation.isPending}
             submitError={mutation.isError ? getErrorMessage(mutation.error, "Unable to save the process owner.") : undefined}
-            userOptions={userOptions}
             processTypeOptions={processTypeOptions}
-            usersLoading={usersQuery.isLoading}
             onCancel={() => {
               mutation.reset();
               setOpen(false);

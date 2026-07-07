@@ -3,11 +3,9 @@ import { useEffect } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 import type { ProcessOwnerPayload } from "../../features/process-owners/api";
-import type { SelectOption } from "../../types";
 import Button from "../ui/Button";
 import FormField from "../ui/FormField";
 import Input from "../ui/Input";
-import Select from "../ui/Select";
 import type { BaseEntityFormProps } from "./types";
 
 const schema = z.object({
@@ -19,9 +17,7 @@ const schema = z.object({
 });
 
 interface ProcessOwnerFormProps extends BaseEntityFormProps<ProcessOwnerPayload> {
-  userOptions: SelectOption[];
-  processTypeOptions: SelectOption[];
-  usersLoading?: boolean;
+  processTypeOptions: { key?: string | number; label: string; value: string | number }[];
 }
 
 export default function ProcessOwnerForm({
@@ -30,9 +26,7 @@ export default function ProcessOwnerForm({
   onCancel,
   isSubmitting,
   submitError,
-  userOptions,
   processTypeOptions,
-  usersLoading = false,
 }: ProcessOwnerFormProps) {
   const {
     control,
@@ -63,14 +57,7 @@ export default function ProcessOwnerForm({
 
   return (
     <form className="grid gap-5 md:grid-cols-2" onSubmit={handleSubmit(async (values) => onSubmit(values))}>
-      <Select
-        label="Name"
-        placeholder={usersLoading ? "Loading users..." : "Choose a user"}
-        options={userOptions}
-        error={errors.name?.message}
-        disabled={usersLoading || userOptions.length === 0}
-        {...register("name")}
-      />
+      <Input label="Name" error={errors.name?.message} {...register("name")} />
       <Input label="CD" error={errors.cd?.message} {...register("cd")} />
       <Input label="Division" error={errors.division?.message} {...register("division")} />
       <div className="md:col-span-2">
