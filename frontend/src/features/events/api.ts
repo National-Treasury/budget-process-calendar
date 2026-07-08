@@ -25,6 +25,7 @@ export interface EventSearchParams {
   process_category?: string;
   start_date_after?: string;
   start_date_before?: string;
+  include_unknown_dates?: boolean;
   end_date_after?: string;
   end_date_before?: string;
   all_day?: boolean;

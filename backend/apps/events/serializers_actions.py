@@ -48,6 +48,7 @@ class EventSearchQuerySerializer(serializers.Serializer):
     start_date_before = serializers.DateField(required=False)
     end_date_after = serializers.DateField(required=False)
     end_date_before = serializers.DateField(required=False)
+    include_unknown_dates = serializers.BooleanField(required=False, allow_null=True)
     all_day = serializers.BooleanField(required=False, allow_null=True)
     is_unallocated = serializers.BooleanField(required=False, allow_null=True)
     unallocated_month = serializers.IntegerField(required=False, min_value=1, max_value=12)
@@ -106,6 +107,7 @@ class SavedViewSerializer(serializers.ModelSerializer):
             "start_date_before",
             "end_date_after",
             "end_date_before",
+            "include_unknown_dates",
             "all_day",
             "is_unallocated",
             "summary_item",
