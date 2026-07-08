@@ -163,7 +163,12 @@ class NotificationService:
     def get_or_create_preferences(*, user) -> NotificationPreferences:
         preferences, created = NotificationPreferences.objects.get_or_create(user=user)
         if created:
-            preferences.process_types.set(ProcessType.objects.filter(is_active=True))
+            active_process_types = ProcessType.objects.filter(is_active=True).order_by("name")
+            if getattr(user, "is_superuser", False) or getattr(user, "role", "") in {"SUPER_ADMIN", "CALENDAR_ADMIN"}:
+                preferences.process_types.set(active_process_types)
+            else:
+                assigned_process_type_ids = get_assigned_process_type_ids(user)
+                preferences.process_types.set(active_process_types.filter(id__in=assigned_process_type_ids))
         return preferences
 
     @staticmethod
@@ -210,7 +215,7 @@ class NotificationService:
         users_qs = (
             User.objects.filter(is_active=True)
             .exclude(email="")
-            .prefetch_related("assigned_process_types")
+            .prefetch_related("assigned_process_types", "responsible_process_owners__process_types")
             .order_by("id")
         )
         users_processed = 0
@@ -360,7 +365,17 @@ class NotificationService:
             ).values_list("id", flat=True)
             recipient_ids.update(directly_assigned_users)
 
-            process_admins = User.objects.filter(role="PROCESS_ADMIN", is_active=True).prefetch_related("assigned_process_types")
+            owner_users = User.objects.filter(
+                responsible_process_owners__process_types=event.process_type_id,
+                responsible_process_owners__is_active=True,
+                is_active=True,
+            ).values_list("id", flat=True)
+            recipient_ids.update(owner_users)
+
+            process_admins = User.objects.filter(role="PROCESS_ADMIN", is_active=True).prefetch_related(
+                "assigned_process_types",
+                "responsible_process_owners__process_types",
+            )
             for process_admin in process_admins:
                 if event.process_type_id in get_assigned_process_type_ids(process_admin):
                     recipient_ids.add(process_admin.id)

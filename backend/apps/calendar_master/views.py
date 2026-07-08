@@ -73,7 +73,7 @@ class ProcessTypeViewSet(AdminWriteMixin, viewsets.ModelViewSet):
 
 
 class ProcessOwnerViewSet(AdminWriteMixin, viewsets.ModelViewSet):
-    queryset = ProcessOwner.objects.prefetch_related("process_types").all()
+    queryset = ProcessOwner.objects.prefetch_related("process_types", "responsible_users").all()
     serializer_class = ProcessOwnerSerializer
     ordering_fields = ["name", "cd", "division", "is_active", "created_at", "updated_at"]
 

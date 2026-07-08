@@ -65,12 +65,19 @@ class OutlookService:
         users = User.objects.filter(
             is_active=True,
             integration_settings__microsoft_connected=True,
-        ).select_related("integration_settings")
+        ).select_related("integration_settings").prefetch_related(
+            "assigned_process_types",
+            "responsible_process_owners__process_types",
+        )
 
         admin_users = users.filter(role__in=["SUPER_ADMIN", "CALENDAR_ADMIN"])
         if event.process_type_id:
-            assigned_users = users.filter(assigned_process_types=event.process_type_id)
-            users = (admin_users | assigned_users).distinct()
+            scoped_user_ids = [
+                user.id
+                for user in users
+                if event.process_type_id in get_assigned_process_type_ids(user)
+            ]
+            users = (admin_users | users.filter(id__in=scoped_user_ids)).distinct()
         else:
             users = admin_users.distinct()
 

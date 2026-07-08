@@ -50,8 +50,7 @@ class UserCreateSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ["email", "first_name", "last_name", "role", "assigned_process_types", "show_external_contact", "show_technical_contact", "password"]
-        extra_kwargs = {"assigned_process_types": {"required": False}}
+        fields = ["email", "first_name", "last_name", "role", "show_external_contact", "show_technical_contact", "password"]
 
     def validate_email(self, value):
         email = User.objects.normalize_email_address(value)
@@ -61,7 +60,6 @@ class UserCreateSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         password = validated_data.pop("password", None)
-        assigned_process_types = validated_data.pop("assigned_process_types", [])
         user = User.objects.create_user(
             email=validated_data["email"],
             password=password,
@@ -72,7 +70,6 @@ class UserCreateSerializer(serializers.ModelSerializer):
             show_technical_contact=validated_data.get("show_technical_contact", False),
             is_active=True,
         )
-        user.assigned_process_types.set(assigned_process_types)
         return user
 
 
@@ -88,8 +85,7 @@ class UserUpdateSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ["email", "first_name", "last_name", "role", "assigned_process_types", "show_external_contact", "show_technical_contact"]
-        extra_kwargs = {"assigned_process_types": {"required": False}}
+        fields = ["email", "first_name", "last_name", "role", "show_external_contact", "show_technical_contact"]
 
     def validate_email(self, value):
         return User.objects.normalize_email_address(value)

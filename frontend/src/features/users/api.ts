@@ -6,7 +6,6 @@ export interface UserCreatePayload {
   first_name: string;
   last_name: string;
   role: Role;
-  assigned_process_types?: number[];
   show_external_contact?: boolean;
   show_technical_contact?: boolean;
 }

@@ -13,10 +13,12 @@ const schema = z.object({
   cd: z.string().optional().default(""),
   division: z.string().optional().default(""),
   process_types: z.array(z.coerce.number().int().positive()).default([]),
+  responsible_users: z.array(z.coerce.number().int().positive()).default([]),
   is_active: z.boolean().default(true),
 });
 
 interface ProcessOwnerFormProps extends BaseEntityFormProps<ProcessOwnerPayload> {
+  userOptions: { key?: string | number; label: string; value: string | number }[];
   processTypeOptions: { key?: string | number; label: string; value: string | number }[];
 }
 
@@ -26,6 +28,7 @@ export default function ProcessOwnerForm({
   onCancel,
   isSubmitting,
   submitError,
+  userOptions,
   processTypeOptions,
 }: ProcessOwnerFormProps) {
   const {
@@ -41,6 +44,7 @@ export default function ProcessOwnerForm({
       cd: "",
       division: "",
       process_types: [],
+      responsible_users: [],
       is_active: true,
     },
   });
@@ -51,6 +55,7 @@ export default function ProcessOwnerForm({
       cd: initialValues?.cd ?? "",
       division: initialValues?.division ?? "",
       process_types: initialValues?.process_types ?? [],
+      responsible_users: initialValues?.responsible_users ?? [],
       is_active: initialValues?.is_active ?? true,
     });
   }, [initialValues, reset]);
@@ -60,6 +65,31 @@ export default function ProcessOwnerForm({
       <Input label="Name" error={errors.name?.message} {...register("name")} />
       <Input label="CD" error={errors.cd?.message} {...register("cd")} />
       <Input label="Division" error={errors.division?.message} {...register("division")} />
+      <div className="md:col-span-2">
+        <Controller
+          control={control}
+          name="responsible_users"
+          render={({ field }) => (
+            <FormField label="Users" error={errors.responsible_users?.message as string}>
+              <select
+                multiple
+                className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-slate-900 outline-none transition focus:border-treasury-500 focus:ring-2 focus:ring-treasury-200"
+                value={(field.value ?? []).map((value) => String(value))}
+                onChange={(event) => {
+                  const selectedIds = Array.from(event.target.selectedOptions).map((option) => Number(option.value));
+                  field.onChange(selectedIds);
+                }}
+              >
+                {userOptions.map((option) => (
+                  <option key={option.key ?? option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+          )}
+        />
+      </div>
       <div className="md:col-span-2">
         <Controller
           control={control}

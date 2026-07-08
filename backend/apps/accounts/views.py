@@ -15,7 +15,7 @@ from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from apps.common.api_response import ok
 from apps.common.pagination import StandardPagination
-from apps.common.permissions import IsSuperAdmin, IsUserDirectoryReader, get_assigned_process_type_ids
+from apps.common.permissions import IsSuperAdmin, IsUserDirectoryReader
 
 from .models import User
 
@@ -279,7 +279,6 @@ class UserListView(APIView):
         if request.user.role == "PROCESS_ADMIN":
             if data.get("role") not in ["EDITOR", "VIEWER"]:
                 data["role"] = "EDITOR"
-            _set_assigned_process_types(data, _filter_assigned_process_types(_get_assigned_process_types(data), request.user))
 
         serializer = UserCreateSerializer(data=data)
         serializer.is_valid(raise_exception=True)
@@ -306,7 +305,6 @@ class UserListView(APIView):
 
 def _create_or_reactivate_user(validated_data: dict, *, default_password: str) -> User:
     data = dict(validated_data)
-    assigned_process_types = data.pop("assigned_process_types", [])
     email = User.objects.normalize_email_address(data["email"])
 
     with transaction.atomic():
@@ -316,7 +314,7 @@ def _create_or_reactivate_user(validated_data: dict, *, default_password: str) -
             raise ValidationError({"email": "A user with this email already exists."})
 
         if not existing_user:
-            return UserCreateSerializer().create({**data, "email": email, "assigned_process_types": assigned_process_types, "password": default_password})
+            return UserCreateSerializer().create({**data, "email": email, "password": default_password})
 
         existing_user.email = email
         existing_user.first_name = data.get("first_name", "")
@@ -349,7 +347,6 @@ def _create_or_reactivate_user(validated_data: dict, *, default_password: str) -
                 "updated_at",
             ]
         )
-        existing_user.assigned_process_types.set(assigned_process_types)
         return existing_user
 
 
@@ -452,8 +449,6 @@ class UserDetailView(APIView):
         if request.user.role == "PROCESS_ADMIN":
             if data.get("role") and data.get("role") not in ["EDITOR", "VIEWER"]:
                 data["role"] = "EDITOR"
-            if "assigned_process_types" in data:
-                _set_assigned_process_types(data, _filter_assigned_process_types(_get_assigned_process_types(data), request.user))
 
         serializer = UserUpdateSerializer(user, data=data, partial=True)
         serializer.is_valid(raise_exception=True)
@@ -468,26 +463,3 @@ class UserDetailView(APIView):
         user.is_active = False
         user.save(update_fields=["is_active", "updated_at"])
         return ok({"deleted": True})
-
-
-def _filter_assigned_process_types(process_type_ids: list, actor) -> list[str]:
-    allowed_ids = {str(process_type_id) for process_type_id in get_assigned_process_type_ids(actor)}
-    return [str(process_type_id) for process_type_id in process_type_ids if str(process_type_id) in allowed_ids]
-
-
-def _get_assigned_process_types(data) -> list:
-    if hasattr(data, "getlist"):
-        return data.getlist("assigned_process_types")
-    value = data.get("assigned_process_types", [])
-    if value is None:
-        return []
-    if isinstance(value, list):
-        return value
-    return [value]
-
-
-def _set_assigned_process_types(data, process_type_ids: list[str]) -> None:
-    if hasattr(data, "setlist"):
-        data.setlist("assigned_process_types", process_type_ids)
-        return
-    data["assigned_process_types"] = process_type_ids

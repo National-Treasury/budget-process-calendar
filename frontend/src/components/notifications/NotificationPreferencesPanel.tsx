@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNotificationPreferences, useUpdateNotificationPreferences } from "../../features/notifications/hooks";
 import { listProcessTypes } from "../../features/process-types/api";
+import { getStoredUser } from "../../lib/auth";
 import type { NotificationPreferences } from "../../types";
-import { getErrorMessage } from "../../lib/utils";
+import { getErrorMessage, hasRole } from "../../lib/utils";
 import Button from "../ui/Button";
 import Checkbox from "../ui/Checkbox";
 import ErrorState from "../ui/ErrorState";
@@ -15,7 +16,13 @@ function normalizeTimeValue(value: string) {
   return value ? value : null;
 }
 
+function filterScopedProcessTypeIds(processTypeIds: number[], allowedProcessTypeIds: Set<number>) {
+  return processTypeIds.filter((processTypeId) => allowedProcessTypeIds.has(processTypeId));
+}
+
 export default function NotificationPreferencesPanel() {
+  const [user] = useState(() => getStoredUser());
+  const canViewAllProcessTypes = hasRole(user?.role, ["SUPER_ADMIN", "CALENDAR_ADMIN"]);
   const preferencesQuery = useNotificationPreferences();
   const processTypesQuery = useQuery({
     queryKey: ["notification-preferences", "process-types"],
@@ -24,13 +31,17 @@ export default function NotificationPreferencesPanel() {
   const updateMutation = useUpdateNotificationPreferences();
   const [formState, setFormState] = useState<NotificationPreferences | null>(null);
   const [reminderDaysInput, setReminderDaysInput] = useState("0");
+  const allowedProcessTypeIds = useMemo(() => new Set(user?.assigned_process_types ?? []), [user?.assigned_process_types]);
 
   useEffect(() => {
     if (preferencesQuery.data) {
-      setFormState(preferencesQuery.data);
+      const nextProcessTypeIds = canViewAllProcessTypes
+        ? preferencesQuery.data.process_types
+        : filterScopedProcessTypeIds(preferencesQuery.data.process_types, allowedProcessTypeIds);
+      setFormState({ ...preferencesQuery.data, process_types: nextProcessTypeIds });
       setReminderDaysInput(String(preferencesQuery.data.reminder_days_default));
     }
-  }, [preferencesQuery.data]);
+  }, [allowedProcessTypeIds, canViewAllProcessTypes, preferencesQuery.data]);
 
   if (preferencesQuery.isLoading || processTypesQuery.isLoading || !formState) {
     return <LoadingState message="Loading notification preferences..." />;
@@ -49,7 +60,9 @@ export default function NotificationPreferencesPanel() {
   }
 
   const currentForm = formState;
-  const processTypes = processTypesQuery.data?.items.filter((processType) => processType.is_active) ?? [];
+  const processTypes = (processTypesQuery.data?.items ?? []).filter((processType) => (
+    processType.is_active && (canViewAllProcessTypes || allowedProcessTypeIds.has(processType.id))
+  ));
 
   function toggleProcessType(processTypeId: number, checked: boolean) {
     setFormState((current) => {
@@ -65,13 +78,22 @@ export default function NotificationPreferencesPanel() {
   }
 
   async function handleSave() {
+    const nextProcessTypeIds = canViewAllProcessTypes
+      ? currentForm.process_types
+      : filterScopedProcessTypeIds(currentForm.process_types, allowedProcessTypeIds);
     const saved = await updateMutation.mutateAsync({
       ...currentForm,
+      process_types: nextProcessTypeIds,
       reminder_days_default: Number(reminderDaysInput || "0"),
       quiet_hours_start: normalizeTimeValue(currentForm.quiet_hours_start ?? ""),
       quiet_hours_end: normalizeTimeValue(currentForm.quiet_hours_end ?? ""),
     });
-    setFormState(saved);
+    setFormState({
+      ...saved,
+      process_types: canViewAllProcessTypes
+        ? saved.process_types
+        : filterScopedProcessTypeIds(saved.process_types, allowedProcessTypeIds),
+    });
     setReminderDaysInput(String(saved.reminder_days_default));
   }
 
