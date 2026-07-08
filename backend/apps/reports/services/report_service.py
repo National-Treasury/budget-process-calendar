@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 from datetime import timedelta
+import re
 
 from django.db.models import Count, Q
 from django.utils import timezone
 
 from apps.events.models import CalendarEvent
-from apps.events.services.search_service import EventSearchServiceInstance
+from apps.events.services.search_service import EventSearchService, EventSearchServiceInstance
 
 
 class ReportService:
@@ -29,6 +30,11 @@ class ReportService:
         "Financial Year",
         "Type",
         "Owner",
+        "Proccess Without Date",
+    ]
+    UNKNOWN_MONTH_PATTERNS = [
+        (index + 1, re.compile(rf"\b{month}\b", re.IGNORECASE))
+        for index, month in enumerate([*EventSearchService.MONTH_NAMES, *EventSearchService.MONTH_ABBREVIATIONS])
     ]
 
     @staticmethod
@@ -84,23 +90,75 @@ class ReportService:
     def event_report_rows(cls, queryset) -> list[list[str]]:
         rows: list[list[str]] = []
         for event in queryset:
-            if event.is_unallocated:
-                date_label = event.unallocated_window or "Unknown date"
-            elif event.end_date and event.end_date != event.start_date:
-                date_label = f"{event.start_date.isoformat()} to {event.end_date.isoformat()}"
-            else:
-                date_label = event.start_date.isoformat() if event.start_date else "Unknown date"
-
-            rows.append(
-                [
-                    event.title,
-                    date_label,
-                    event.financial_year.name if event.financial_year else "",
-                    event.process_type.name if event.process_type else "",
-                    event.process_owner.name if event.process_owner else "",
-                ]
-            )
+            rows.append(cls._event_report_row(event))
         return rows
+
+    @staticmethod
+    def _event_report_row(event) -> list[str]:
+        if event.is_unallocated:
+            date_label = event.unallocated_window or "Unknown date"
+        elif event.end_date and event.end_date != event.start_date:
+            date_label = f"{event.start_date.isoformat()} to {event.end_date.isoformat()}"
+        else:
+            date_label = event.start_date.isoformat() if event.start_date else "Unknown date"
+
+        return [
+            event.title,
+            date_label,
+            event.financial_year.name if event.financial_year else "",
+            event.process_type.name if event.process_type else "",
+            event.process_owner.name if event.process_owner else "",
+            "Yes" if event.is_unallocated or not event.start_date else "No",
+        ]
+
+    @classmethod
+    def _unknown_month_index(cls, value: str | None) -> int:
+        text = (value or "").strip()
+        if not text:
+            return 13
+
+        for month_index, pattern in cls.UNKNOWN_MONTH_PATTERNS:
+            if pattern.search(text):
+                return month_index if month_index <= 12 else month_index - 12
+
+        return 13
+
+    @classmethod
+    def event_report_sections(cls, queryset) -> list[dict[str, list[list[str]] | str]]:
+        dated_events = []
+        unknown_events = []
+
+        for event in queryset:
+            if event.is_unallocated or not event.start_date:
+                unknown_events.append(event)
+            else:
+                dated_events.append(event)
+
+        dated_events.sort(key=lambda event: (event.start_date, event.end_date or event.start_date, event.title.lower()))
+        unknown_events.sort(
+            key=lambda event: (
+                cls._unknown_month_index(event.unallocated_window),
+                (event.unallocated_window or "").lower(),
+                event.title.lower(),
+            )
+        )
+
+        sections: list[dict[str, list[list[str]] | str]] = []
+        if dated_events:
+            sections.append(
+                {
+                    "title": "",
+                    "rows": [cls._event_report_row(event) for event in dated_events],
+                }
+            )
+        if unknown_events:
+            sections.append(
+                {
+                    "title": "",
+                    "rows": [cls._event_report_row(event) for event in unknown_events],
+                }
+            )
+        return sections
 
     @classmethod
     def summary(cls, filters: dict | None = None) -> dict:

@@ -137,13 +137,14 @@ class EventExportPdfView(ReportsBaseView):
     def get(self, request):
         filters = self._validated_filters(request)
         queryset = ReportServiceInstance.filtered_events(filters=filters)
-        rows = ReportServiceInstance.event_report_rows(queryset)
-        pdf_content = ExportServiceInstance.to_pdf(
+        sections = ReportServiceInstance.event_report_sections(queryset)
+        row_count = sum(len(section["rows"]) for section in sections)
+        pdf_content = ExportServiceInstance.to_pdf_sections(
             title="Budget Process Calendar Report",
             headers=ReportServiceInstance.PDF_EXPORT_HEADERS,
-            rows=rows,
+            sections=sections,
         )
-        self._audit_export(user=request.user, export_type="events_pdf", row_count=len(rows), filters=filters)
+        self._audit_export(user=request.user, export_type="events_pdf", row_count=row_count, filters=filters)
         return self._download_response(
             content=pdf_content,
             filename="events-export.pdf",
