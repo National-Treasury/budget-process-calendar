@@ -14,9 +14,10 @@ import {
   updateProcessOwner,
 } from "../../features/process-owners/api";
 import { listProcessTypes } from "../../features/process-types/api";
+import { listUsers } from "../../features/users/api";
 import { getStoredUser } from "../../lib/auth";
 import { getErrorMessage, hasRole } from "../../lib/utils";
-import type { ProcessOwner, SelectOption } from "../../types";
+import type { AuthUser, ProcessOwner, SelectOption } from "../../types";
 
 type ProcessOwnerOrdering =
   | "name"
@@ -36,6 +37,11 @@ export default function ProcessOwnersPage() {
   const query = useQuery({
     queryKey: ["process-owners", ordering],
     queryFn: () => listProcessOwners({ ordering }),
+  });
+  const usersQuery = useQuery({
+    queryKey: ["process-owner-form", "users"],
+    queryFn: () => listUsers({ page_size: 100, ordering: "first_name" }),
+    enabled: canManage,
   });
   const processTypesQuery = useQuery({
     queryKey: ["process-owner-form", "process-types"],
@@ -76,6 +82,7 @@ export default function ProcessOwnersPage() {
         header: <SortableHeader label="Division" field="division" ordering={ordering} onChange={setOrdering} />,
         render: (row: ProcessOwner) => row.division || "-",
       },
+      { header: "Users", render: (row: ProcessOwner) => row.responsible_user_names?.join(", ") || "-" },
       { header: "Process Types", render: (row: ProcessOwner) => row.process_type_names?.join(", ") || "-" },
       {
         header: "Actions",
@@ -115,6 +122,19 @@ export default function ProcessOwnersPage() {
       },
     ],
     [canManage, deleteMutation, mutation, ordering],
+  );
+
+  const userOptions: SelectOption[] = useMemo(
+    () =>
+      (usersQuery.data?.items ?? []).map((userOption: AuthUser) => {
+        const displayName = `${userOption.first_name} ${userOption.last_name}`.trim() || userOption.email;
+        return {
+          key: userOption.id,
+          value: userOption.id,
+          label: displayName === userOption.email ? displayName : `${displayName} (${userOption.email})`,
+        };
+      }),
+    [usersQuery.data],
   );
 
   const processTypeOptions: SelectOption[] = useMemo(
@@ -175,6 +195,7 @@ export default function ProcessOwnersPage() {
                   name: editing.name,
                   cd: editing.cd,
                   division: editing.division,
+                  responsible_users: editing.responsible_users,
                   process_types: editing.process_types,
                   is_active: editing.is_active,
                 }
@@ -182,6 +203,7 @@ export default function ProcessOwnersPage() {
             }
             isSubmitting={mutation.isPending}
             submitError={mutation.isError ? getErrorMessage(mutation.error, "Unable to save the process owner.") : undefined}
+            userOptions={userOptions}
             processTypeOptions={processTypeOptions}
             onCancel={() => {
               mutation.reset();

@@ -11,11 +11,10 @@ import Input from "../../components/ui/Input";
 import Pagination from "../../components/ui/Pagination";
 import PageCard from "../../components/ui/PageCard";
 import SortableHeader from "../../components/ui/SortableHeader";
-import { listProcessTypes } from "../../features/process-types/api";
 import { createUser, deleteUser, listUsers, updateUser } from "../../features/users/api";
 import { getStoredUser } from "../../lib/auth";
 import { getErrorMessage, hasRole, ROLE_LABELS } from "../../lib/utils";
-import type { AuthUser, SelectOption } from "../../types";
+import type { AuthUser } from "../../types";
 
 type UserOrdering =
   | "email"
@@ -51,12 +50,7 @@ export default function UsersPage() {
         ordering,
         page,
         page_size: 10,
-      }),
-    enabled: canManage,
-  });
-  const processTypesQuery = useQuery({
-    queryKey: ["user-form", "process-types"],
-    queryFn: () => listProcessTypes({ page_size: 100 }),
+    }),
     enabled: canManage,
   });
 
@@ -168,15 +162,6 @@ export default function UsersPage() {
     [createUserMutation, deleteUserMutation, ordering, updateUserMutation, user?.id],
   );
 
-  const processTypeOptions: SelectOption[] = useMemo(
-    () =>
-      (processTypesQuery.data?.items ?? []).map((processType) => ({
-        value: processType.id,
-        label: processType.name,
-      })),
-    [processTypesQuery.data],
-  );
-
   if (!canManage) {
     return <Navigate to="/" replace />;
   }
@@ -246,13 +231,11 @@ export default function UsersPage() {
                   first_name: editing.first_name,
                   last_name: editing.last_name,
                   role: editing.role,
-                  assigned_process_types: editing.assigned_process_types,
                   show_external_contact: editing.show_external_contact,
                   show_technical_contact: editing.show_technical_contact,
                 }
                 : undefined
             }
-            processTypeOptions={processTypeOptions}
             submitLabel={editing ? "Save changes" : "Add user"}
             isSubmitting={createUserMutation.isPending || updateUserMutation.isPending}
             submitError={
