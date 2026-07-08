@@ -23,6 +23,7 @@ class ReportFilterSerializer(serializers.Serializer):
     start_date_before = serializers.DateField(required=False)
     end_date_after = serializers.DateField(required=False)
     end_date_before = serializers.DateField(required=False)
+    include_unknown_dates = serializers.BooleanField(required=False, allow_null=True)
     all_day = serializers.BooleanField(required=False, allow_null=True)
     summary_item = serializers.BooleanField(required=False, allow_null=True)
     ordering = serializers.ChoiceField(

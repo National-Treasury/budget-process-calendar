@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from django.db.models import Q, QuerySet
+from datetime import date
+
+from django.db.models import Case, IntegerField, Q, QuerySet, Value, When
 
 from apps.events.models import CalendarEvent
 
@@ -24,6 +26,20 @@ class EventSearchService:
         "November",
         "December",
     ]
+    MONTH_ABBREVIATIONS = [
+        "Jan",
+        "Feb",
+        "Mar",
+        "Apr",
+        "May",
+        "Jun",
+        "Jul",
+        "Aug",
+        "Sep",
+        "Oct",
+        "Nov",
+        "Dec",
+    ]
     ORDERING_FIELDS = {
         "start_date",
         "-start_date",
@@ -45,6 +61,7 @@ class EventSearchService:
         "-created_at",
     }
     VALID_STATUSES = {choice[0] for choice in CalendarEvent.STATUS_CHOICES}
+    UNKNOWN_DATE_QUERY = Q(is_unallocated=True) | Q(start_date__isnull=True)
 
     @classmethod
     def _base_queryset(cls) -> QuerySet[CalendarEvent]:
@@ -75,6 +92,66 @@ class EventSearchService:
         if unknown:
             raise SearchValidationError(f"Unknown status value(s): {', '.join(sorted(set(unknown)))}")
         return sorted(set(values))
+
+    @classmethod
+    def _iter_month_starts(cls, *, start_date: date, end_date: date) -> list[tuple[int, int]]:
+        current_year = start_date.year
+        current_month = start_date.month
+        months: list[tuple[int, int]] = []
+
+        while (current_year, current_month) <= (end_date.year, end_date.month):
+            months.append((current_year, current_month))
+            if current_month == 12:
+                current_year += 1
+                current_month = 1
+            else:
+                current_month += 1
+
+        return months
+
+    @classmethod
+    def _unknown_date_month_range_query(cls, *, start_date: date, end_date: date) -> Q:
+        query = Q()
+        for year, month in cls._iter_month_starts(start_date=start_date, end_date=end_date):
+            month_name = cls.MONTH_NAMES[month - 1]
+            month_abbreviation = cls.MONTH_ABBREVIATIONS[month - 1]
+            month_number = str(month)
+            month_number_padded = f"{month:02d}"
+            query |= (
+                Q(unallocated_window__iexact=month_name)
+                | Q(unallocated_window__iexact=month_abbreviation)
+                | Q(unallocated_window__icontains=month_name)
+                | Q(unallocated_window__icontains=month_abbreviation)
+                | Q(unallocated_window__icontains=f"{month_name},")
+                | Q(unallocated_window__icontains=f"{month_abbreviation},")
+                | Q(unallocated_window__icontains=f"{month_name} {year}")
+                | Q(unallocated_window__icontains=f"{month_abbreviation} {year}")
+                | Q(unallocated_window__icontains=f"Month={month_name}")
+                | Q(unallocated_window__icontains=f"Month={month_abbreviation}")
+                | Q(unallocated_window__icontains=f"Month={month_number}")
+                | Q(unallocated_window__icontains=f"Month={month_number_padded}")
+                | Q(unallocated_window__icontains=f"Month: {month_name}")
+                | Q(unallocated_window__icontains=f"Month: {month_abbreviation}")
+                | Q(unallocated_window__icontains=f"Month: {month_number}")
+                | Q(unallocated_window__icontains=f"Month: {month_number_padded}")
+                | Q(unallocated_window__icontains=f"month={month_name.lower()}")
+                | Q(unallocated_window__icontains=f"month={month_abbreviation.lower()}")
+                | Q(unallocated_window__icontains=f"month={month_number}")
+                | Q(unallocated_window__icontains=f"month={month_number_padded}")
+            )
+        return query
+
+    @classmethod
+    def _apply_date_filters(cls, queryset: QuerySet[CalendarEvent], filters: dict) -> QuerySet[CalendarEvent]:
+        if filters.get("start_date_after"):
+            queryset = queryset.filter(start_date__gte=filters["start_date_after"])
+        if filters.get("start_date_before"):
+            queryset = queryset.filter(start_date__lte=filters["start_date_before"])
+        if filters.get("end_date_after"):
+            queryset = queryset.filter(end_date__gte=filters["end_date_after"])
+        if filters.get("end_date_before"):
+            queryset = queryset.filter(end_date__lte=filters["end_date_before"])
+        return queryset
 
     @classmethod
     def search_events(cls, filters: dict) -> QuerySet[CalendarEvent]:
@@ -111,18 +188,37 @@ class EventSearchService:
         if statuses:
             queryset = queryset.filter(status__in=statuses)
 
-        if filters.get("start_date_after"):
-            queryset = queryset.filter(start_date__gte=filters["start_date_after"])
-        if filters.get("start_date_before"):
-            queryset = queryset.filter(start_date__lte=filters["start_date_before"])
-        if filters.get("end_date_after"):
-            queryset = queryset.filter(end_date__gte=filters["end_date_after"])
-        if filters.get("end_date_before"):
-            queryset = queryset.filter(end_date__lte=filters["end_date_before"])
+        include_unknown_dates = filters.get("include_unknown_dates")
+        if include_unknown_dates is None:
+            queryset = cls._apply_date_filters(queryset, filters)
+        elif include_unknown_dates:
+            dated_queryset = cls._apply_date_filters(queryset.exclude(cls.UNKNOWN_DATE_QUERY), filters)
+            unknown_queryset = queryset.filter(cls.UNKNOWN_DATE_QUERY)
+            if filters.get("start_date_after") and filters.get("start_date_before"):
+                unknown_queryset = unknown_queryset.filter(
+                    cls._unknown_date_month_range_query(
+                        start_date=filters["start_date_after"],
+                        end_date=filters["start_date_before"],
+                    )
+                )
+            queryset = dated_queryset | unknown_queryset
+        else:
+            queryset = cls._apply_date_filters(queryset.exclude(cls.UNKNOWN_DATE_QUERY), filters)
 
         ordering = filters.get("ordering") or "start_date"
         if ordering not in cls.ORDERING_FIELDS:
             raise SearchValidationError("Unsupported ordering value.")
+
+        if include_unknown_dates:
+            queryset = queryset.annotate(
+                unknown_date_sort=Case(
+                    When(cls.UNKNOWN_DATE_QUERY, then=Value(0)),
+                    default=Value(1),
+                    output_field=IntegerField(),
+                )
+            ).order_by("unknown_date_sort", ordering, "title")
+
+            return queryset
 
         return queryset.order_by(ordering, "title")
 

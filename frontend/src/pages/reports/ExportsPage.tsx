@@ -11,6 +11,7 @@ import PageCard from "../../components/ui/PageCard";
 import Pagination from "../../components/ui/Pagination";
 import Select from "../../components/ui/Select";
 import Button from "../../components/ui/Button";
+import Checkbox from "../../components/ui/Checkbox";
 import SearchBar from "../../components/events/SearchBar";
 import { searchEvents, type EventSearchParams } from "../../features/events/api";
 import { listFinancialYears } from "../../features/financial-years/api";
@@ -24,7 +25,6 @@ import {
   useExportSummaryItemsCsv,
   useExportSummaryItemsXlsx,
   useExportUpcomingCsv,
-  useReportSummary,
   type ReportFilters,
 } from "../../features/reports/hooks";
 import { formatDate, getErrorMessage } from "../../lib/utils";
@@ -33,6 +33,13 @@ import type { CalendarEvent } from "../../types";
 function parseSummaryItem(value: string): boolean | undefined {
   if (!value) {
     return undefined;
+  }
+  return value === "true";
+}
+
+function parseBooleanParam(value: string | null, fallback = false): boolean {
+  if (value === null) {
+    return fallback;
   }
   return value === "true";
 }
@@ -48,6 +55,7 @@ export default function ExportsPage() {
     process_category: searchParams.get("process_category") ?? "",
     start_date_after: searchParams.get("start_date_after") ?? "",
     start_date_before: searchParams.get("start_date_before") ?? "",
+    include_unknown_dates: parseBooleanParam(searchParams.get("include_unknown_dates")),
     summary_item: searchParams.get("summary_item") ?? "",
   };
 
@@ -60,6 +68,7 @@ export default function ExportsPage() {
       process_category: filters.process_category || undefined,
       start_date_after: filters.start_date_after || undefined,
       start_date_before: filters.start_date_before || undefined,
+      include_unknown_dates: filters.include_unknown_dates,
       summary_item: parseSummaryItem(filters.summary_item),
     }),
     [filters],
@@ -73,6 +82,7 @@ export default function ExportsPage() {
       process_category: filters.process_category || undefined,
       start_date_after: filters.start_date_after || undefined,
       start_date_before: filters.start_date_before || undefined,
+      include_unknown_dates: filters.include_unknown_dates,
       summary_item: parseSummaryItem(filters.summary_item),
       ordering: "start_date",
       page,
@@ -85,7 +95,6 @@ export default function ExportsPage() {
     queryKey: ["exports", "preview", previewFilters],
     queryFn: () => searchEvents(previewFilters),
   });
-  const summaryQuery = useReportSummary(reportFilters);
   const yearsQuery = useQuery({ queryKey: ["exports", "financial-years"], queryFn: () => listFinancialYears({ page_size: 100 }) });
   const typesQuery = useQuery({ queryKey: ["exports", "process-types"], queryFn: () => listProcessTypes({ page_size: 100 }) });
   const ownersQuery = useQuery({ queryKey: ["exports", "process-owners"], queryFn: () => listProcessOwners({ page_size: 100 }) });
@@ -185,6 +194,17 @@ export default function ExportsPage() {
     setSearchParams(next);
   }
 
+  function updateBooleanParam(name: string, value: boolean) {
+    const next = new URLSearchParams(searchParams);
+    if (value) {
+      next.set(name, "true");
+    } else {
+      next.delete(name);
+    }
+    next.set("page", "1");
+    setSearchParams(next);
+  }
+
   function updatePage(nextPage: number) {
     const next = new URLSearchParams(searchParams);
     next.set("page", String(nextPage));
@@ -277,28 +297,19 @@ export default function ExportsPage() {
                   onChange={(event) => updateParam("start_date_before", event.target.value)}
                 />
               </div>
+              <Checkbox
+                label="Include unknown dates processes"
+                checked={filters.include_unknown_dates}
+                onChange={(event) => updateBooleanParam("include_unknown_dates", event.target.checked)}
+              />
             </div>
           </PageCard>
-
-          <div className="grid gap-4 md:grid-cols-3 xl:grid-cols-6">
-            <SummaryCard label="Total processes" value={summaryQuery.data?.total_events} />
-            <SummaryCard label="Draft" value={summaryQuery.data?.draft_count} />
-            <SummaryCard label="Active" value={summaryQuery.data?.active_count} />
-            <SummaryCard label="Completed" value={summaryQuery.data?.completed_count} />
-            <SummaryCard label="Overdue" value={summaryQuery.data?.overdue_count} />
-            <SummaryCard label="Upcoming" value={summaryQuery.data?.upcoming_count} />
-          </div>
 
           <PageCard>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-xs uppercase tracking-[0.2em] text-treasury-700">Preview</p>
                 <h2 className="mt-1 text-xl font-semibold text-slate-950">Matching process data</h2>
-                {previewQuery.data ? (
-                  <p className="mt-1 text-sm text-slate-500">
-                    Showing {rows.length} of {previewQuery.data.total} matching processes.
-                  </p>
-                ) : null}
               </div>
             </div>
             <div className="mt-4">
@@ -357,14 +368,5 @@ export default function ExportsPage() {
         </div>
       </PageContainer>
     </AppShell>
-  );
-}
-
-function SummaryCard({ label, value }: { label: string; value?: number }) {
-  return (
-    <PageCard className="p-5">
-      <p className="text-xs uppercase tracking-[0.18em] text-slate-500">{label}</p>
-      <p className="mt-2 text-3xl font-semibold text-slate-950">{value ?? "-"}</p>
-    </PageCard>
   );
 }

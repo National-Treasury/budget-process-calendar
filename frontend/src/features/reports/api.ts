@@ -10,6 +10,7 @@ export interface ReportFilters {
   process_category?: string;
   start_date_after?: string;
   start_date_before?: string;
+  include_unknown_dates?: boolean;
   summary_item?: boolean;
 }
 
@@ -24,6 +25,30 @@ function downloadBlob(blob: Blob, filename: string) {
   window.URL.revokeObjectURL(url);
 }
 
+async function ensureDownloadableBlob(blob: Blob) {
+  const contentType = blob.type.toLowerCase();
+  if (!contentType.includes("text/html") && !contentType.includes("application/json")) {
+    return blob;
+  }
+
+  const text = await blob.text();
+  const normalized = text.trim().toLowerCase();
+  if (normalized.startsWith("<!doctype html") || normalized.startsWith("<html")) {
+    throw new Error("The export request returned the app page instead of a file.");
+  }
+
+  if (contentType.includes("application/json")) {
+    try {
+      const payload = JSON.parse(text) as { detail?: string; error?: { message?: string } };
+      throw new Error(payload.detail || payload.error?.message || "The export request did not return a downloadable file.");
+    } catch {
+      throw new Error("The export request did not return a downloadable file.");
+    }
+  }
+
+  return blob;
+}
+
 export async function getReportSummary(params?: ReportFilters) {
   const response = await api.get<ApiEnvelope<ReportSummary>>("/api/v1/reports/summary", { params });
   return response.data.data;
@@ -31,7 +56,8 @@ export async function getReportSummary(params?: ReportFilters) {
 
 async function exportBlob(path: string, filename: string, params?: ReportFilters) {
   const response = await api.get(path, { params, responseType: "blob" });
-  downloadBlob(response.data as Blob, filename);
+  const blob = await ensureDownloadableBlob(response.data as Blob);
+  downloadBlob(blob, filename);
 }
 
 export async function exportEventsCsv(params?: ReportFilters) {
