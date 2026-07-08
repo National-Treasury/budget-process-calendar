@@ -62,6 +62,31 @@ class EventSearchService:
     }
     VALID_STATUSES = {choice[0] for choice in CalendarEvent.STATUS_CHOICES}
     UNKNOWN_DATE_QUERY = Q(is_unallocated=True) | Q(start_date__isnull=True)
+    UNKNOWN_MONTH_ORDER = [
+        ("january", 1),
+        ("jan", 1),
+        ("february", 2),
+        ("feb", 2),
+        ("march", 3),
+        ("mar", 3),
+        ("april", 4),
+        ("apr", 4),
+        ("may", 5),
+        ("june", 6),
+        ("jun", 6),
+        ("july", 7),
+        ("jul", 7),
+        ("august", 8),
+        ("aug", 8),
+        ("september", 9),
+        ("sep", 9),
+        ("october", 10),
+        ("oct", 10),
+        ("november", 11),
+        ("nov", 11),
+        ("december", 12),
+        ("dec", 12),
+    ]
 
     @classmethod
     def _base_queryset(cls) -> QuerySet[CalendarEvent]:
@@ -212,11 +237,19 @@ class EventSearchService:
         if include_unknown_dates:
             queryset = queryset.annotate(
                 unknown_date_sort=Case(
-                    When(cls.UNKNOWN_DATE_QUERY, then=Value(0)),
-                    default=Value(1),
+                    When(cls.UNKNOWN_DATE_QUERY, then=Value(1)),
+                    default=Value(0),
+                    output_field=IntegerField(),
+                ),
+                unknown_month_sort=Case(
+                    *[
+                        When(unallocated_window__icontains=month_value, then=Value(month_index))
+                        for month_value, month_index in cls.UNKNOWN_MONTH_ORDER
+                    ],
+                    default=Value(13),
                     output_field=IntegerField(),
                 )
-            ).order_by("unknown_date_sort", ordering, "title")
+            ).order_by("unknown_date_sort", "unknown_month_sort", ordering, "title")
 
             return queryset
 

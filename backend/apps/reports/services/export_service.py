@@ -22,15 +22,32 @@ class ExportService:
 
     @classmethod
     def to_pdf(cls, *, title: str, headers: list[str], rows: list[list[str]]) -> bytes:
+        return cls.to_pdf_sections(
+            title=title,
+            headers=headers,
+            sections=[{"title": "", "rows": rows}],
+        )
+
+    @classmethod
+    def to_pdf_sections(cls, *, title: str, headers: list[str], sections: list[dict[str, object]]) -> bytes:
         page_width = 842
         page_height = 595
         margin = 36
         table_width = page_width - (margin * 2)
-        column_widths = [260, 115, 95, 145, 155]
+        column_widths = [206, 90, 85, 110, 143, 101]
         row_limit_note = ""
-        visible_rows = rows[:500]
-        if len(rows) > 500:
-            row_limit_note = f"Showing first 500 of {len(rows)} processes."
+        total_rows = sum(len(section.get("rows", [])) for section in sections)
+        remaining_rows = 500
+        visible_sections: list[dict[str, object]] = []
+        for section in sections:
+            section_rows = list(section.get("rows", []))
+            if not section_rows or remaining_rows <= 0:
+                continue
+            visible_rows = section_rows[:remaining_rows]
+            visible_sections.append({"title": section.get("title", ""), "rows": visible_rows})
+            remaining_rows -= len(visible_rows)
+        if total_rows > 500:
+            row_limit_note = f"Showing first 500 of {total_rows} processes."
 
         def text(value: str, x: float, y: float, *, size: int = 9, font: str = "F1", color: str = "0 0 0") -> str:
             return f"{color} rg BT /{font} {size} Tf {x:.2f} {y:.2f} Td ({cls._pdf_escape(value)}) Tj ET"
@@ -86,38 +103,50 @@ class ExportService:
         commands: list[str] = []
         page_number = 1
         y = add_report_header(commands, page_number)
-        y = add_table_header(commands, y)
 
-        if not visible_rows:
+        if not visible_sections:
+            y = add_table_header(commands, y)
             commands.append(rect(margin, y - 42, table_width, 42, "0.98 0.98 0.97"))
             commands.append(text("No processes matched the selected filters.", margin + 14, y - 24, size=10, color="0.34 0.38 0.45"))
 
-        for row in visible_rows:
-            wrapped_cells = [
-                wrap(str(row[0] or ""), 44, 3),
-                wrap(str(row[1] or ""), 18, 2),
-                wrap(str(row[2] or ""), 15, 2),
-                wrap(str(row[3] or ""), 24, 2),
-                wrap(str(row[4] or ""), 24, 2),
-            ]
-            row_height = max(34, 15 + max(len(cell) for cell in wrapped_cells) * 11)
-            if y - row_height < 46:
+        for section in visible_sections:
+            rows = list(section.get("rows", []))
+
+            if y < 120:
                 pages.append("\n".join(commands))
                 page_number += 1
                 commands = []
                 y = add_report_header(commands, page_number)
-                y = add_table_header(commands, y)
 
-            commands.append(rect(margin, y - row_height + 4, table_width, row_height, "0.99 0.99 0.98"))
-            commands.append(line(margin, y - row_height + 4, margin + table_width, y - row_height + 4))
-            x = margin + 10
-            for cell_lines, width in zip(wrapped_cells, column_widths):
-                line_y = y - 12
-                for cell_line in cell_lines:
-                    commands.append(text(cell_line, x, line_y, size=8, color="0.10 0.14 0.20"))
-                    line_y -= 11
-                x += width
-            y -= row_height
+            y = add_table_header(commands, y)
+
+            for row in rows:
+                wrapped_cells = [
+                    wrap(str(row[0] or ""), 34, 3),
+                    wrap(str(row[1] or ""), 14, 2),
+                    wrap(str(row[2] or ""), 15, 2),
+                    wrap(str(row[3] or ""), 18, 2),
+                    wrap(str(row[4] or ""), 22, 2),
+                    wrap(str(row[5] or ""), 14, 2),
+                ]
+                row_height = max(34, 15 + max(len(cell) for cell in wrapped_cells) * 11)
+                if y - row_height < 46:
+                    pages.append("\n".join(commands))
+                    page_number += 1
+                    commands = []
+                    y = add_report_header(commands, page_number)
+                    y = add_table_header(commands, y)
+
+                commands.append(rect(margin, y - row_height + 4, table_width, row_height, "0.99 0.99 0.98"))
+                commands.append(line(margin, y - row_height + 4, margin + table_width, y - row_height + 4))
+                x = margin + 10
+                for cell_lines, width in zip(wrapped_cells, column_widths):
+                    line_y = y - 12
+                    for cell_line in cell_lines:
+                        commands.append(text(cell_line, x, line_y, size=8, color="0.10 0.14 0.20"))
+                        line_y -= 11
+                    x += width
+                y -= row_height
 
         pages.append("\n".join(commands))
 
