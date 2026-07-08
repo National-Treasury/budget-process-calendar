@@ -12,16 +12,15 @@ from apps.events.services.search_service import EventSearchServiceInstance
 class ReportService:
     ACTIVE_STATUSES = {"draft", "active"}
     EXPORT_HEADERS = [
-        "event id",
         "title",
         "description",
         "start date",
         "end date",
+        "unallocated date",
+        "unallocated month/window",
         "financial year",
         "process type",
         "process owner",
-        "reminder days",
-        "all day",
         "summary item",
     ]
     PDF_EXPORT_HEADERS = [
@@ -67,16 +66,15 @@ class ReportService:
         for event in queryset:
             rows.append(
                 [
-                    str(event.id),
                     event.title,
                     event.description or "",
                     event.start_date.isoformat() if event.start_date else "",
                     event.end_date.isoformat() if event.end_date else "",
+                    "true" if event.is_unallocated else "false",
+                    event.unallocated_window or "",
                     event.financial_year.name if event.financial_year else "",
                     event.process_type.name if event.process_type else "",
                     event.process_owner.name if event.process_owner else "",
-                    str(event.reminder_days),
-                    "Yes" if event.all_day else "No",
                     "Yes" if event.summary_item else "No",
                 ]
             )
