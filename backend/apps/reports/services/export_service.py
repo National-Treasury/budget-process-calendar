@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import csv
-from datetime import datetime
 from io import BytesIO, StringIO
 from xml.sax.saxutils import escape
 from zipfile import ZIP_DEFLATED, ZipFile
@@ -69,11 +68,8 @@ class ExportService:
             commands.append(rect(0, page_height - 16, page_width, 16, "0.03 0.09 0.05"))
             commands.append(text("National Treasury", margin, y, size=8, font="F2", color="0.55 0.43 0.12"))
             commands.append(text(title, margin, y - 24, size=18, font="F2", color="0.05 0.09 0.16"))
-            generated = datetime.now().strftime("%d %b %Y %H:%M")
-            commands.append(text(f"Generated: {generated}", margin, y - 43, size=8, color="0.34 0.38 0.45"))
-            commands.append(text(f"Processes included: {len(rows)}", margin + 180, y - 43, size=8, color="0.34 0.38 0.45"))
             if row_limit_note:
-                commands.append(text(row_limit_note, margin + 340, y - 43, size=8, color="0.55 0.11 0.05"))
+                commands.append(text(row_limit_note, margin, y - 43, size=8, color="0.55 0.11 0.05"))
             footer = f"Page {page_number}{total_pages_hint}"
             commands.append(text(footer, page_width - margin - 60, 24, size=8, color="0.45 0.50 0.56"))
             return y - 70
