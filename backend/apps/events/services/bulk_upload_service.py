@@ -451,8 +451,8 @@ def import_budget_workbook(*, file_obj, actor: User, unallocated_financial_year:
             if not user:
                 continue
             user_link = (user.id, process_type.id)
-            if user_link not in linked_user_ids and not user.assigned_process_types.filter(id=process_type.id).exists():
-                user.assigned_process_types.add(process_type)
+            if user_link not in linked_user_ids and not process_owner.responsible_users.filter(id=user.id).exists():
+                process_owner.responsible_users.add(user)
                 users_updated += 1
                 NotificationServiceInstance.ensure_process_types_enabled_for_user(user=user, process_type_ids={process_type.id})
             linked_user_ids.add(user_link)

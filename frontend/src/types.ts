@@ -49,6 +49,8 @@ export interface ProcessOwner {
   division: string;
   process_types: number[];
   process_type_names: string[];
+  responsible_users: number[];
+  responsible_user_names: string[];
   is_active: boolean;
   created_at: string;
   updated_at: string;

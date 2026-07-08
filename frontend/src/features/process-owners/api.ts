@@ -6,6 +6,7 @@ export interface ProcessOwnerPayload {
   cd: string;
   division: string;
   process_types: number[];
+  responsible_users: number[];
   is_active: boolean;
 }
 

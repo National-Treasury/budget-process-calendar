@@ -1,13 +1,11 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { z } from "zod";
 import type { UserCreatePayload } from "../../features/users/api";
 import { getStoredUser } from "../../lib/auth";
-import type { SelectOption } from "../../types";
 import Button from "../ui/Button";
 import Checkbox from "../ui/Checkbox";
-import FormField from "../ui/FormField";
 import Input from "../ui/Input";
 import Select from "../ui/Select";
 import type { BaseEntityFormProps } from "./types";
@@ -17,14 +15,12 @@ const schema = z.object({
   first_name: z.string().optional().default(""),
   last_name: z.string().optional().default(""),
   role: z.enum(["SUPER_ADMIN", "CALENDAR_ADMIN", "PROCESS_ADMIN", "EDITOR", "VIEWER"]),
-  assigned_process_types: z.array(z.coerce.number().int().positive()).default([]),
   show_external_contact: z.boolean().default(false),
   show_technical_contact: z.boolean().default(false),
 });
 
 interface UserFormProps extends BaseEntityFormProps<UserCreatePayload> {
   submitLabel?: string;
-  processTypeOptions: SelectOption[];
 }
 
 export default function UserForm({
@@ -34,13 +30,11 @@ export default function UserForm({
   submitLabel = "Add user",
   onCancel,
   onSubmit,
-  processTypeOptions,
 }: UserFormProps) {
   const currentUser = getStoredUser();
   const isProcessAdmin = currentUser?.role === "PROCESS_ADMIN";
 
   const {
-    control,
     register,
     handleSubmit,
     reset,
@@ -52,7 +46,6 @@ export default function UserForm({
       first_name: "",
       last_name: "",
       role: "VIEWER",
-      assigned_process_types: [],
       show_external_contact: false,
       show_technical_contact: false,
     },
@@ -64,7 +57,6 @@ export default function UserForm({
       first_name: initialValues?.first_name ?? "",
       last_name: initialValues?.last_name ?? "",
       role: initialValues?.role ?? "VIEWER",
-      assigned_process_types: initialValues?.assigned_process_types ?? [],
       show_external_contact: initialValues?.show_external_contact ?? false,
       show_technical_contact: initialValues?.show_technical_contact ?? false,
     });
@@ -104,31 +96,6 @@ export default function UserForm({
           label="Technical queries"
           hint="When enabled, this user appears under the Technical queries contact section."
           {...register("show_technical_contact")}
-        />
-      </div>
-      <div className="md:col-span-2">
-        <Controller
-          control={control}
-          name="assigned_process_types"
-          render={({ field }) => (
-            <FormField label="Process Types" error={errors.assigned_process_types?.message as string}>
-              <select
-                multiple
-                className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-slate-900 outline-none transition focus:border-treasury-500 focus:ring-2 focus:ring-treasury-200"
-                value={(field.value ?? []).map((value) => String(value))}
-                onChange={(event) => {
-                  const selectedIds = Array.from(event.target.selectedOptions).map((option) => Number(option.value));
-                  field.onChange(selectedIds);
-                }}
-              >
-                {processTypeOptions.map((option) => (
-                  <option key={option.key ?? option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </FormField>
-          )}
         />
       </div>
       {submitError ? (
