@@ -18,7 +18,18 @@ class ReportService:
         "start date",
         "end date",
         "unallocated date",
-        "unallocated month/window",
+        "financial year",
+        "process type",
+        "process owner",
+        "summary item",
+    ]
+    EXPORT_HEADERS_WITH_UNKNOWN_MONTH = [
+        "title",
+        "description",
+        "start date",
+        "end date",
+        "unallocated date",
+        "unallocated month",
         "financial year",
         "process type",
         "process owner",
@@ -49,6 +60,10 @@ class ReportService:
         return queryset.select_related("financial_year", "process_type", "process_owner")
 
     @classmethod
+    def export_headers(cls, *, include_unknown_dates: bool = False) -> list[str]:
+        return cls.EXPORT_HEADERS_WITH_UNKNOWN_MONTH if include_unknown_dates else cls.EXPORT_HEADERS
+
+    @classmethod
     def upcoming_events(cls, *, filters: dict | None = None, days_ahead: int = 30):
         today = timezone.localdate()
         return cls.filtered_events(filters).filter(
@@ -67,24 +82,67 @@ class ReportService:
         )
 
     @classmethod
-    def event_rows(cls, queryset) -> list[list[str]]:
+    def event_rows(cls, queryset, *, include_unknown_dates: bool = False) -> list[list[str]]:
         rows: list[list[str]] = []
         for event in queryset:
-            rows.append(
+            row = [
+                event.title,
+                event.description or "",
+                event.start_date.isoformat() if event.start_date else "",
+                event.end_date.isoformat() if event.end_date else "",
+                "true" if event.is_unallocated else "false",
+            ]
+            if include_unknown_dates:
+                row.append(cls._unallocated_month_value(event))
+            row.extend(
                 [
-                    event.title,
-                    event.description or "",
-                    event.start_date.isoformat() if event.start_date else "",
-                    event.end_date.isoformat() if event.end_date else "",
-                    "true" if event.is_unallocated else "false",
-                    event.unallocated_window or "",
                     event.financial_year.name if event.financial_year else "",
                     event.process_type.name if event.process_type else "",
                     event.process_owner.name if event.process_owner else "",
                     "Yes" if event.summary_item else "No",
                 ]
             )
+            rows.append(row)
         return rows
+
+    @classmethod
+    def _unallocated_month_value(cls, event) -> str:
+        if not (event.is_unallocated or not event.start_date):
+            return ""
+        return cls._extract_unallocated_month(event.unallocated_window)
+
+    @classmethod
+    def _extract_unallocated_month(cls, value: str | None) -> str:
+        text = (value or "").strip()
+        if not text:
+            return ""
+
+        month_field_match = re.search(r"month\s*[:=]\s*([^;,\n]+)", text, re.IGNORECASE)
+        if month_field_match:
+            extracted = cls._normalize_month_value(month_field_match.group(1))
+            if extracted:
+                return extracted
+
+        return cls._normalize_month_value(text)
+
+    @classmethod
+    def _normalize_month_value(cls, value: str | None) -> str:
+        text = (value or "").strip()
+        if not text:
+            return ""
+
+        lowered = text.lower()
+        for month_name, month_abbreviation in zip(EventSearchService.MONTH_NAMES, EventSearchService.MONTH_ABBREVIATIONS):
+            if re.search(rf"\b{re.escape(month_name.lower())}\b", lowered) or re.search(
+                rf"\b{re.escape(month_abbreviation.lower())}\b",
+                lowered,
+            ):
+                return month_name
+
+        if re.fullmatch(r"0?[1-9]|1[0-2]", text):
+            return EventSearchService.MONTH_NAMES[int(text) - 1]
+
+        return ""
 
     @classmethod
     def event_report_rows(cls, queryset) -> list[list[str]]:
