@@ -101,8 +101,12 @@ class EventExportCsvView(ReportsBaseView):
     def get(self, request):
         filters = self._validated_filters(request)
         queryset = ReportServiceInstance.filtered_events(filters=filters)
-        rows = ReportServiceInstance.event_rows(queryset)
-        csv_content = ExportServiceInstance.to_csv(headers=ReportServiceInstance.EXPORT_HEADERS, rows=rows)
+        include_unknown_dates = bool(filters.get("include_unknown_dates"))
+        rows = ReportServiceInstance.event_rows(queryset, include_unknown_dates=include_unknown_dates)
+        csv_content = ExportServiceInstance.to_csv(
+            headers=ReportServiceInstance.export_headers(include_unknown_dates=include_unknown_dates),
+            rows=rows,
+        )
         self._audit_export(user=request.user, export_type="events_csv", row_count=len(rows), filters=filters)
         return self._download_response(
             content=csv_content,
@@ -117,9 +121,10 @@ class EventExportXlsxView(ReportsBaseView):
     def get(self, request):
         filters = self._validated_filters(request)
         queryset = ReportServiceInstance.filtered_events(filters=filters)
-        rows = ReportServiceInstance.event_rows(queryset)
+        include_unknown_dates = bool(filters.get("include_unknown_dates"))
+        rows = ReportServiceInstance.event_rows(queryset, include_unknown_dates=include_unknown_dates)
         xlsx_content = ExportServiceInstance.to_xlsx(
-            headers=ReportServiceInstance.EXPORT_HEADERS,
+            headers=ReportServiceInstance.export_headers(include_unknown_dates=include_unknown_dates),
             rows=rows,
             sheet_name="Events",
         )
@@ -158,8 +163,12 @@ class UpcomingExportCsvView(ReportsBaseView):
     def get(self, request):
         filters = self._validated_filters(request)
         queryset = ReportServiceInstance.upcoming_events(filters=filters)
-        rows = ReportServiceInstance.event_rows(queryset)
-        csv_content = ExportServiceInstance.to_csv(headers=ReportServiceInstance.EXPORT_HEADERS, rows=rows)
+        include_unknown_dates = bool(filters.get("include_unknown_dates"))
+        rows = ReportServiceInstance.event_rows(queryset, include_unknown_dates=include_unknown_dates)
+        csv_content = ExportServiceInstance.to_csv(
+            headers=ReportServiceInstance.export_headers(include_unknown_dates=include_unknown_dates),
+            rows=rows,
+        )
         self._audit_export(user=request.user, export_type="upcoming_csv", row_count=len(rows), filters=filters)
         return self._download_response(
             content=csv_content,
@@ -174,8 +183,12 @@ class OverdueExportCsvView(ReportsBaseView):
     def get(self, request):
         filters = self._validated_filters(request)
         queryset = ReportServiceInstance.overdue_events(filters=filters)
-        rows = ReportServiceInstance.event_rows(queryset)
-        csv_content = ExportServiceInstance.to_csv(headers=ReportServiceInstance.EXPORT_HEADERS, rows=rows)
+        include_unknown_dates = bool(filters.get("include_unknown_dates"))
+        rows = ReportServiceInstance.event_rows(queryset, include_unknown_dates=include_unknown_dates)
+        csv_content = ExportServiceInstance.to_csv(
+            headers=ReportServiceInstance.export_headers(include_unknown_dates=include_unknown_dates),
+            rows=rows,
+        )
         self._audit_export(user=request.user, export_type="overdue_csv", row_count=len(rows), filters=filters)
         return self._download_response(
             content=csv_content,
